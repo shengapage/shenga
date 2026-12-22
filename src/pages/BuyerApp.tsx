@@ -590,19 +590,7 @@ export function BuyerApp() {
               </GlassButton>
             </>
           )}
-
-          {config.brand.notice && (
-            <p className="m-0 text-[11.5px] leading-relaxed text-neutral-500 text-center">
-              {config.brand.notice}
-            </p>
-          )}
         </GlassCard>
-
-        {config.brand.footerText && (
-          <footer className="text-center text-[11.5px] text-neutral-600">
-            {config.brand.footerText}
-          </footer>
-        )}
       </main>
 
       {qrDialog}
