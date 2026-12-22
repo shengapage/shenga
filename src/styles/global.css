@@ -22,10 +22,11 @@
  * 确保 WebGL2 光学透镜能够 100% 真实捕捉底层色彩、线条与几何光斑，在玻璃边缘产生清晰逼真的折射弯曲效果。
  */
 .liquid-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  pointer-events: none;
   background:
     radial-gradient(62% 54% at 14% 12%, rgba(56, 189, 248, 0.52) 0%, rgba(56, 189, 248, 0.14) 52%, rgba(56, 189, 248, 0) 100%),
     radial-gradient(56% 48% at 86% 16%, rgba(16, 185, 129, 0.44) 0%, rgba(16, 185, 129, 0.12) 50%, rgba(16, 185, 129, 0) 100%),
