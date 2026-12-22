@@ -515,7 +515,7 @@ export function BuyerApp() {
           tint={0.76}
           className="w-full p-5 flex flex-col gap-4"
         >
-          <div className="flex items-start gap-3">
+          <div className={`flex gap-3 ${isValidLanding ? 'items-center' : 'items-start'}`}>
             <div
               className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                 isValidLanding
@@ -544,22 +544,22 @@ export function BuyerApp() {
                     ? '卡密参数格式无效'
                     : '请使用完整专属链接访问'}
               </h2>
-              <p
-                id="state-desc"
-                className="m-0 mt-1 text-[13px] leading-relaxed text-neutral-600"
-              >
-                {isValidLanding
-                  ? '卡密已通过本地安全白名单校验，点击下方按钮即可直达官方服务页面，无需重新输入。'
-                  : isInvalid
+              {!isValidLanding && (
+                <p
+                  id="state-desc"
+                  className="m-0 mt-1 text-[13px] leading-relaxed text-neutral-600"
+                >
+                  {isInvalid
                     ? '链接中的卡密包含不允许的字符或长度异常，系统已拦截跳转以保障安全。请联系上方客服微信核实。'
-                    : '当前地址未携带卡密参数，无法连接官方核销页。请使用商家发送的完整链接，或复制上方微信号联系客服。'}
-              </p>
+                    : '当前地址未携带卡密参数，无法连接核销页。请使用商家发送的完整链接，或复制上方微信号联系客服。'}
+                </p>
+              )}
             </div>
           </div>
 
           {isValidLanding && tokenState.targetUrl && (
             <>
-              <div className="rounded-2xl bg-black/[0.04] ring-1 ring-black/[0.06] px-3.5 py-2.5 space-y-1.5 text-xs">
+              <div className="rounded-2xl bg-black/[0.04] ring-1 ring-black/[0.06] px-3.5 py-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-neutral-500 shrink-0">当前卡密凭证</span>
                   <span
@@ -567,13 +567,6 @@ export function BuyerApp() {
                     className="font-mono-num font-bold text-neutral-900 truncate select-all"
                   >
                     {tokenState.token}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-neutral-500 shrink-0">白名单目标页</span>
-                  <span className="font-mono-num font-medium text-neutral-700 truncate">
-                    {targetSpec.allowedOrigin}
-                    {targetSpec.allowedPath}
                   </span>
                 </div>
               </div>
@@ -592,21 +585,24 @@ export function BuyerApp() {
                   rel="noopener noreferrer"
                   referrerPolicy="no-referrer"
                 >
-                  立即前往官方核销页
+                  立即前往核销页
                 </a>
               </GlassButton>
             </>
           )}
 
-          <p className="m-0 text-[11.5px] leading-relaxed text-neutral-500 text-center">
-            {config.brand.notice}
-          </p>
+          {config.brand.notice && (
+            <p className="m-0 text-[11.5px] leading-relaxed text-neutral-500 text-center">
+              {config.brand.notice}
+            </p>
+          )}
         </GlassCard>
 
-        <footer className="text-center text-[11.5px] text-neutral-600">
-          {config.brand.footerText}
-          {config.contact.serviceHours ? ` · ${config.contact.serviceHours}` : ''}
-        </footer>
+        {config.brand.footerText && (
+          <footer className="text-center text-[11.5px] text-neutral-600">
+            {config.brand.footerText}
+          </footer>
+        )}
       </main>
 
       {qrDialog}

@@ -83,8 +83,8 @@ export function getAppConfig(): AppConfig {
       headline: '加客服微 SHENGA009 免费赠送腾讯周号一个',
       description: '扫码或一键复制微信号添加客服，即可免费领取腾讯周号福利，售后问题随时联系。',
       highlights: ['免费赠送腾讯周号一个', '售后问题一对一及时处理'],
-      notice: '本页面仅安全连接指定官方核销页面，不会保存或上传您的任何卡密。',
-      footerText: '安全校验通道 · 仅直连指定官方服务页',
+      notice: '',
+      footerText: '',
       ...(raw.brand || {})
     },
     contact: {
