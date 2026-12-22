@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>页面未找到 · 返回首页</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23111318'/%3E%3C/svg%3E">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #111318;
+      background:
+        radial-gradient(110% 82% at 14% 10%, rgba(125, 198, 255, 0.42), transparent 55%),
+        radial-gradient(92% 76% at 86% 18%, rgba(92, 214, 178, 0.34), transparent 54%),
+        radial-gradient(100% 88% at 74% 88%, rgba(138, 179, 255, 0.34), transparent 58%),
+        linear-gradient(148deg, #f6f9fc 0%, #eaf2f9 50%, #edf6f3 100%);
+    }
+    .glass-card {
+      width: 100%;
+      max-width: 410px;
+      padding: 30px 26px;
+      border-radius: 28px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(22px) saturate(1.6);
+      -webkit-backdrop-filter: blur(22px) saturate(1.6);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 20px 50px -18px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .code {
+      font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #64748b;
+    }
+    h1 {
+      margin: 8px 0 10px;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    p {
+      margin: 0 0 22px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #475569;
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+      padding: 0 24px;
+      border-radius: 999px;
+      background: #111318;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      box-shadow: 0 8px 20px -8px rgba(17, 19, 24, 0.45);
+    }
+    a:hover { background: #262932; }
+  </style>
+</head>
+<body>
+  <main class="glass-card">
+    <div class="code">404</div>
+    <h1>未找到该页面</h1>
+    <p>请确认访问链接是否完整。如果您携带了卡密参数，点击下方按钮将保留参数返回主服务页面。</p>
+    <a id="back-home-link" href="./">返回服务首页</a>
+  </main>
+  <script>
+    (function () {
+      var link = document.getElementById('back-home-link');
+      var path = window.location.pathname || '/';
+      var parts = path.split('/').filter(Boolean);
+      var targetRoot = parts.length >= 2 && /\.github\.io$/i.test(window.location.hostname)
+        ? '/' + parts[0] + '/'
+        : '/';
+      var suffix = (window.location.search || '') + (window.location.hash || '');
+      link.setAttribute('href', targetRoot + suffix);
+    })();
+  </script>
+</body>
+</html>

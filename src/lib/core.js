@@ -1,0 +1,464 @@
+/**
+ * CardBridge 核心引擎（ES Module，纯前端内存运行，绝不持久化任何卡密）
+ * - 严格目标域名白名单校验，防止开放重定向与非法链接
+ * - 自动识别当前部署根路径（兼容 GitHub Pages 子路径与自定义域名）
+ * - 批量解析原始链接与纯卡密、去重与行级错误定位
+ * - 移动端兼容剪贴板复制与内存 TXT 导出
+ */
+
+const DEFAULT_TARGET = {
+  allowedOrigin: 'https://gg.xia.ink',
+  allowedPath: '/tv',
+  tokenParam: 'token',
+  tokenPattern: '^[A-Za-z0-9_-]{4,64}$',
+  displayName: '官方核销服务页'
+};
+
+export function getTargetSpec(config) {
+  const target = (config && config.target) || {};
+  const rawOrigin =
+    typeof target.allowedOrigin === 'string' && target.allowedOrigin.trim()
+      ? target.allowedOrigin.trim()
+      : DEFAULT_TARGET.allowedOrigin;
+
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(rawOrigin);
+  } catch {
+    parsedOrigin = new URL(DEFAULT_TARGET.allowedOrigin);
+  }
+
+  if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+    parsedOrigin = new URL(DEFAULT_TARGET.allowedOrigin);
+  }
+
+  let rawPath =
+    typeof target.allowedPath === 'string' && target.allowedPath.trim()
+      ? target.allowedPath.trim()
+      : DEFAULT_TARGET.allowedPath;
+  if (!rawPath.startsWith('/')) {
+    rawPath = '/' + rawPath;
+  }
+  if (rawPath.length > 1 && rawPath.endsWith('/')) {
+    rawPath = rawPath.slice(0, -1);
+  }
+
+  const tokenParam =
+    typeof target.tokenParam === 'string' && /^[A-Za-z0-9_-]+$/.test(target.tokenParam.trim())
+      ? target.tokenParam.trim()
+      : DEFAULT_TARGET.tokenParam;
+
+  let tokenRegex;
+  try {
+    tokenRegex = new RegExp(target.tokenPattern || DEFAULT_TARGET.tokenPattern);
+  } catch {
+    tokenRegex = new RegExp(DEFAULT_TARGET.tokenPattern);
+  }
+
+  return {
+    allowedOrigin: parsedOrigin.origin,
+    allowedHost: parsedOrigin.host,
+    allowedPath: rawPath,
+    tokenParam,
+    tokenRegex,
+    displayName: target.displayName || DEFAULT_TARGET.displayName
+  };
+}
+
+export function isValidToken(token, config) {
+  if (typeof token !== 'string' || !token || token !== token.trim()) {
+    return false;
+  }
+  const spec = getTargetSpec(config);
+  return spec.tokenRegex.test(token);
+}
+
+function safeDecode(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function extractParamFromQueryString(queryText, paramName) {
+  if (!queryText || typeof queryText !== 'string') {
+    return null;
+  }
+  const cleaned = queryText.replace(/^[#/?]+/, '');
+  if (!cleaned) {
+    return null;
+  }
+
+  const parts = cleaned.split('&');
+  for (let i = 0; i < parts.length; i++) {
+    const seg = parts[i];
+    if (!seg) continue;
+    const eqIdx = seg.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = seg.slice(0, eqIdx).replace(/^[/!?]+/, '');
+    if (key === paramName) {
+      return safeDecode(seg.slice(eqIdx + 1).trim());
+    }
+  }
+  return null;
+}
+
+export function buildTargetUrl(token, config) {
+  if (!isValidToken(token, config)) {
+    return null;
+  }
+  const spec = getTargetSpec(config);
+  const built = `${spec.allowedOrigin}${spec.allowedPath}#${spec.tokenParam}=${encodeURIComponent(token)}`;
+
+  try {
+    const verified = new URL(built);
+    if (verified.origin !== spec.allowedOrigin) {
+      return null;
+    }
+    const verifiedPath =
+      verified.pathname.length > 1 && verified.pathname.endsWith('/')
+        ? verified.pathname.slice(0, -1)
+        : verified.pathname;
+    if (verifiedPath !== spec.allowedPath) {
+      return null;
+    }
+    return verified.href;
+  } catch {
+    return null;
+  }
+}
+
+export function extractTokenFromLocation(locationObj, config) {
+  const spec = getTargetSpec(config);
+  const hash = (locationObj && locationObj.hash) || '';
+  const search = (locationObj && locationObj.search) || '';
+
+  let rawToken = extractParamFromQueryString(hash, spec.tokenParam);
+  if (rawToken === null) {
+    rawToken = extractParamFromQueryString(search, spec.tokenParam);
+  }
+
+  if (rawToken === null || rawToken === '') {
+    return { status: 'missing', token: null, rawToken: null, targetUrl: null };
+  }
+
+  if (!isValidToken(rawToken, config)) {
+    return { status: 'invalid', token: null, rawToken, targetUrl: null };
+  }
+
+  const targetUrl = buildTargetUrl(rawToken, config);
+  if (!targetUrl) {
+    return { status: 'invalid', token: null, rawToken, targetUrl: null };
+  }
+
+  return { status: 'valid', token: rawToken, rawToken, targetUrl };
+}
+
+export function normalizeBaseUrl(rawInput) {
+  if (typeof rawInput !== 'string') {
+    return null;
+  }
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
+    candidate = 'https://' + candidate;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null;
+  }
+
+  let pathname = parsed.pathname || '/';
+  pathname = pathname.replace(/\/(index|merchant|admin)\.html?$/i, '/');
+  pathname = pathname.replace(/\/(merchant|admin)$/i, '/');
+  if (!pathname.endsWith('/')) {
+    pathname += '/';
+  }
+  pathname = pathname.replace(/\/{2,}/g, '/');
+
+  return parsed.origin + pathname;
+}
+
+export function detectBaseUrl(locationObj, config) {
+  const configured =
+    config && config.site && typeof config.site.baseUrl === 'string'
+      ? config.site.baseUrl.trim()
+      : '';
+
+  if (configured) {
+    const normalizedConfigured = normalizeBaseUrl(configured);
+    if (normalizedConfigured) {
+      return { baseUrl: normalizedConfigured, source: 'config', isLocalFile: false };
+    }
+  }
+
+  if (!locationObj) {
+    return { baseUrl: 'https://example.com/', source: 'fallback', isLocalFile: false };
+  }
+
+  if (locationObj.protocol === 'file:') {
+    const href = String(locationObj.href || '').split('#')[0].split('?')[0];
+    const fileBase = href.replace(/[^/]*$/, 'index.html');
+    return { baseUrl: fileBase, source: 'local-file', isLocalFile: true };
+  }
+
+  const origin = locationObj.origin || '';
+  let pathname = locationObj.pathname || '/';
+
+  if (/\/[^/]+\.html?$/i.test(pathname)) {
+    pathname = pathname.replace(/\/[^/]+\.html?$/i, '/');
+  } else if (/\/(merchant|admin)\/?$/i.test(pathname)) {
+    pathname = pathname.replace(/\/(merchant|admin)\/?$/i, '/');
+  } else if (!pathname.endsWith('/')) {
+    pathname = pathname + '/';
+  }
+
+  pathname = pathname.replace(/\/{2,}/g, '/');
+  if (!pathname.startsWith('/')) {
+    pathname = '/' + pathname;
+  }
+
+  return { baseUrl: origin + pathname, source: 'auto', isLocalFile: false };
+}
+
+export function buildPromoUrl(baseUrl, token, config) {
+  if (!baseUrl || !isValidToken(token, config)) {
+    return null;
+  }
+  const spec = getTargetSpec(config);
+  return `${baseUrl}#${spec.tokenParam}=${encodeURIComponent(token)}`;
+}
+
+export function parseSourceUrl(rawUrl, config) {
+  const spec = getTargetSpec(config);
+  const cleaned = rawUrl.trim().replace(/[，。；、）】」"'`]+$/, '');
+  const candidate = /^https?:\/\//i.test(cleaned) ? cleaned : 'https://' + cleaned;
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, reason: '链接格式不正确' };
+  }
+
+  if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.host !== spec.allowedHost) {
+    return { ok: false, reason: `非允许的原网站域名（仅支持 ${spec.allowedHost}）` };
+  }
+
+  const normPath =
+    parsed.pathname.length > 1 && parsed.pathname.endsWith('/')
+      ? parsed.pathname.slice(0, -1)
+      : parsed.pathname;
+
+  if (normPath !== spec.allowedPath) {
+    return { ok: false, reason: `链接路径不匹配（应为 ${spec.allowedOrigin}${spec.allowedPath}）` };
+  }
+
+  let rawToken = extractParamFromQueryString(parsed.hash, spec.tokenParam);
+  if (rawToken === null) {
+    rawToken = extractParamFromQueryString(parsed.search, spec.tokenParam);
+  }
+
+  if (!rawToken) {
+    return { ok: false, reason: `链接中未找到 ${spec.tokenParam} 参数` };
+  }
+
+  if (!isValidToken(rawToken, config)) {
+    return { ok: false, reason: `提取的卡密格式不符合规则：${rawToken}` };
+  }
+
+  return { ok: true, token: rawToken, sourceType: 'url' };
+}
+
+export function parseBatchInput(rawText, baseUrl, config, options) {
+  const spec = getTargetSpec(config);
+  const deduplicate = !options || options.deduplicate !== false;
+  const lines = typeof rawText === 'string' ? rawText.split(/\r?\n/) : [];
+
+  const items = [];
+  const duplicates = [];
+  const errors = [];
+  const seen = Object.create(null);
+  let nonEmptyLines = 0;
+
+  function pushValid(lineNumber, token, sourceType) {
+    if (deduplicate && seen[token]) {
+      duplicates.push({ line: lineNumber, token });
+      return;
+    }
+    seen[token] = true;
+    const promoUrl = buildPromoUrl(baseUrl, token, config);
+    const targetUrl = buildTargetUrl(token, config);
+    if (!promoUrl || !targetUrl) {
+      errors.push({ line: lineNumber, raw: token, reason: '生成目标链接失败，请检查域名配置' });
+      return;
+    }
+    items.push({
+      index: items.length + 1,
+      line: lineNumber,
+      token,
+      sourceType,
+      generatedUrl: promoUrl,
+      targetUrl
+    });
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineNo = i + 1;
+    const line = lines[i].trim();
+    if (!line) continue;
+    nonEmptyLines++;
+
+    const urlMatches = line.match(/https?:\/\/[^\s,，;；|"'<>]+/gi);
+    if (urlMatches && urlMatches.length > 0) {
+      for (const match of urlMatches) {
+        const parsedUrl = parseSourceUrl(match, config);
+        if (parsedUrl.ok) {
+          pushValid(lineNo, parsedUrl.token, 'url');
+        } else {
+          errors.push({ line: lineNo, raw: match, reason: parsedUrl.reason });
+        }
+      }
+      continue;
+    }
+
+    const chunks = line.split(/[\s,，;；|]+/).filter(Boolean);
+    for (const rawChunk of chunks) {
+      const chunk = rawChunk.trim();
+      if (!chunk) continue;
+
+      if (/^[a-z0-9.-]+\.[a-z]{2,}\//i.test(chunk)) {
+        const bareUrlRes = parseSourceUrl(chunk, config);
+        if (bareUrlRes.ok) {
+          pushValid(lineNo, bareUrlRes.token, 'url');
+        } else {
+          errors.push({ line: lineNo, raw: chunk, reason: bareUrlRes.reason });
+        }
+        continue;
+      }
+
+      if (chunk.includes('=')) {
+        const extracted = extractParamFromQueryString(chunk, spec.tokenParam);
+        if (extracted && isValidToken(extracted, config)) {
+          pushValid(lineNo, extracted, 'token');
+        } else {
+          errors.push({ line: lineNo, raw: chunk, reason: `无法识别有效的 ${spec.tokenParam} 卡密` });
+        }
+        continue;
+      }
+
+      if (isValidToken(chunk, config)) {
+        pushValid(lineNo, chunk, 'token');
+      } else {
+        errors.push({
+          line: lineNo,
+          raw: chunk,
+          reason: `格式无效（请填写 ${spec.allowedHost} 原链接或合法纯卡密）`
+        });
+      }
+    }
+  }
+
+  return {
+    items,
+    duplicates,
+    errors,
+    stats: {
+      totalLines: nonEmptyLines,
+      validCount: items.length,
+      duplicateCount: duplicates.length,
+      errorCount: errors.length
+    }
+  };
+}
+
+export async function copyText(text) {
+  if (!text) return false;
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return fallbackCopyText(text);
+    }
+  }
+  return fallbackCopyText(text);
+}
+
+function fallbackCopyText(text) {
+  if (typeof document === 'undefined') return false;
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', 'readonly');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+
+  const selection = document.getSelection();
+  const previousRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+
+  let success = false;
+  try {
+    success = document.execCommand('copy');
+  } catch {
+    success = false;
+  }
+
+  document.body.removeChild(textarea);
+  if (previousRange && selection) {
+    selection.removeAllRanges();
+    selection.addRange(previousRange);
+  }
+  return success;
+}
+
+export function formatExportFilename(prefix, dateObj) {
+  const d = dateObj || new Date();
+  const pad = (n) => (n < 10 ? '0' + n : String(n));
+  const stamp =
+    d.getFullYear() +
+    pad(d.getMonth() + 1) +
+    pad(d.getDate()) +
+    '-' +
+    pad(d.getHours()) +
+    pad(d.getMinutes()) +
+    pad(d.getSeconds());
+  const safePrefix = (prefix || 'promo-links').replace(/[^A-Za-z0-9_-]/g, '');
+  return `${safePrefix || 'promo-links'}-${stamp}.txt`;
+}
+
+export function downloadTxt(content, prefix) {
+  if (!content || typeof document === 'undefined' || typeof Blob === 'undefined') {
+    return false;
+  }
+  const filename = formatExportFilename(prefix);
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
+}

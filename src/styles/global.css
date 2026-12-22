@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+  }
+
+  body {
+    margin: 0;
+    color: #0f172a;
+    background-color: #e8f0f8;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/*
+ * 严格遵循 bilalgursen/liquid-glass 官方 dom-snapshot 采样规范：
+ * 仅使用纯 CSS linear-gradient / radial-gradient 与内联 SVG 矢量色彩（禁用 filter: blur 与 conic-gradient），
+ * 确保 WebGL2 光学透镜能够 100% 真实捕捉底层色彩、线条与几何光斑，在玻璃边缘产生清晰逼真的折射弯曲效果。
+ */
+.liquid-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(62% 54% at 14% 12%, rgba(56, 189, 248, 0.52) 0%, rgba(56, 189, 248, 0.14) 52%, rgba(56, 189, 248, 0) 100%),
+    radial-gradient(56% 48% at 86% 16%, rgba(16, 185, 129, 0.44) 0%, rgba(16, 185, 129, 0.12) 50%, rgba(16, 185, 129, 0) 100%),
+    radial-gradient(58% 52% at 78% 86%, rgba(59, 130, 246, 0.42) 0%, rgba(99, 102, 241, 0.1) 52%, rgba(59, 130, 246, 0) 100%),
+    radial-gradient(52% 48% at 16% 84%, rgba(251, 191, 36, 0.34) 0%, rgba(251, 191, 36, 0.08) 54%, rgba(251, 191, 36, 0) 100%),
+    linear-gradient(142deg, #f3f8ff 0%, #e4effb 46%, #e7f6f0 100%);
+}
+
+/* 覆盖原网站边缘时的单渐变羽化遮罩（遵循官方规范：单层线性渐变可被玻璃真实识别） */
+.overlay-top-veil {
+  background: linear-gradient(
+    to bottom,
+    rgba(232, 242, 252, 0.92) 0%,
+    rgba(232, 242, 252, 0.56) 62%,
+    rgba(232, 242, 252, 0) 100%
+  );
+}
+
+.overlay-bottom-veil {
+  background: linear-gradient(
+    to top,
+    rgba(232, 242, 252, 0.92) 0%,
+    rgba(232, 242, 252, 0.56) 62%,
+    rgba(232, 242, 252, 0) 100%
+  );
+}
+
+.font-mono-num {
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 商家端平底建筑感面板（遵循官方规范：Glass on the controls, plain panels） */
+.plain-panel {
+  background-color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px -18px rgba(15, 23, 42, 0.14);
+}
+
+.plain-textarea {
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.plain-textarea:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: rgba(15, 23, 42, 0.28);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
