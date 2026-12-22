@@ -179,56 +179,87 @@ export function BuyerApp() {
     </GlassDialog>
   );
 
+  const renderCollapsedPill = () => (
+    <div id="promo-collapsed-pill" className="inline-flex items-center">
+      <GlassButtonGroup aria-label="快捷客服胶囊" size="md">
+        <GlassButtonGroupItem
+          id="mini-copy-wechat-btn"
+          className="text-neutral-900"
+          onClick={handleCopyWechatSimple}
+        >
+          <WechatIcon className="w-4 h-4 text-emerald-600" />
+          <span>{copiedMini ? '已复制' : `客服 ${config.contact.wechatId}`}</span>
+        </GlassButtonGroupItem>
+        <GlassButtonGroupSeparator />
+        <GlassButtonGroupItem
+          id="mini-qr-btn"
+          aria-label="打开微信二维码"
+          reveal="二维码"
+          className="text-neutral-800"
+          onClick={() => setQrOpen(true)}
+        >
+          <QrIcon className="w-4 h-4" />
+        </GlassButtonGroupItem>
+        <GlassButtonGroupSeparator />
+        <GlassButtonGroupItem
+          id="expand-promo-btn"
+          className="text-neutral-900"
+          onClick={() => setCollapsed(false)}
+        >
+          展开
+        </GlassButtonGroupItem>
+      </GlassButtonGroup>
+    </div>
+  );
+
   /**
-   * 严格遵循 bilalgursen/liquid-glass 官方规范的商家悬浮液态玻璃卡片：
-   * - GlassCard 保持默认 blur={3} 与 tint={0.78}，让卡片边缘真实折射底层色彩
-   * - 卡片右上角悬挂单短词流动玻璃徽标 GlassBadge（赠周号）
-   * - 主操作采用本屏唯一 GlassActionButton（液滴箭头点击融合 + 勾选 + 弹性回弹）
-   * - 严禁覆写玻璃按钮高度 h-*，全行统一使用 size="sm" 或 size="md"
+   * 精简紧凑版商家液态玻璃引流卡（保留全部宣传说明与卖点，紧凑排版把视觉主比重留给下方核心核销卡）：
+   * - 保留品牌、内嵌「赠周号」胶囊、主文案、说明文字、核心卖点、可放大二维码与一键复制液滴按钮
+   * - 严禁覆写玻璃按钮高度 h-*，底部交互行统一使用 size="sm"(32px)
    */
-  const renderPromoCard = (floating: boolean) => (
+  const renderPromoCard = (floating: boolean, collapsible = true) => (
     <div className={floating ? 'relative w-full max-w-[430px] md:max-w-[460px]' : 'relative w-full'}>
       <GlassCard
         id="promo-glass-card"
         blur={3}
         tint={floating ? 0.8 : 0.76}
-        className="w-full p-4 flex flex-col gap-3"
+        className="w-full px-3.5 py-3 sm:px-4 sm:py-3.5 flex flex-col gap-2"
       >
-        {/* 顶栏：品牌头像 + 名称 + 精致状态标签（对齐卡片内边距，不破坏圆角轮廓） */}
+        {/* 顶栏：紧凑单行（品牌头像 + 名称/地区 + 内嵌赠周号徽章） */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <span
               id="brand-monogram"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-neutral-900 text-white text-[11px] font-bold shrink-0"
+              className="inline-flex items-center justify-center w-6.5 h-6.5 rounded-full bg-neutral-900 text-white text-[10px] font-bold shrink-0"
             >
               {config.brand.monogram}
             </span>
-            <div className="min-w-0 leading-tight">
-              <div
+            <div className="min-w-0 flex items-baseline gap-1.5 truncate">
+              <span
                 id="brand-name"
-                className="text-[14.5px] font-bold tracking-tight text-neutral-900 truncate"
+                className="text-[13.5px] font-bold tracking-tight text-neutral-900 shrink-0"
               >
                 {config.brand.name}
-              </div>
+              </span>
               {config.contact.serviceHours && (
-                <div className="text-[11px] text-neutral-500 truncate">
+                <span className="text-[10.5px] text-neutral-500 truncate">
                   {config.contact.serviceHours}
-                </div>
+                </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {shortBadge && (
               <span
                 id="brand-badge"
-                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20 whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20 whitespace-nowrap"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                 {shortBadge}
               </span>
             )}
-            {floating && (
+            {collapsible && (
               <GlassButton
                 id="toggle-promo-btn"
                 material="tinted"
@@ -242,29 +273,29 @@ export function BuyerApp() {
           </div>
         </div>
 
-        {/* 中部：左主文案 + 右真实微信二维码缩略图 */}
-        <div className="grid grid-cols-[minmax(0,1fr)_92px] gap-3 items-center">
-          <div className="min-w-0 flex flex-col gap-1.5">
+        {/* 中部紧凑双栏：左（主标题 + 完整说明 + 两条卖点） / 右（紧凑二维码缩略卡） */}
+        <div className="grid grid-cols-[minmax(0,1fr)_76px] gap-2.5 items-center">
+          <div className="min-w-0 flex flex-col gap-1">
             <h1
               id="promo-headline"
-              className="m-0 text-[16px] sm:text-[17px] font-bold leading-snug tracking-tight text-neutral-900"
+              className="m-0 text-[14px] sm:text-[14.5px] font-bold leading-snug tracking-tight text-neutral-900"
             >
               {config.brand.headline}
             </h1>
             {config.brand.description && (
               <p
                 id="promo-desc"
-                className="m-0 text-[12px] leading-relaxed text-neutral-600 line-clamp-2"
+                className="m-0 text-[11px] leading-snug text-neutral-600"
               >
                 {config.brand.description}
               </p>
             )}
             {highlights.length > 0 && (
-              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-3 gap-y-1">
+              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-2.5 gap-y-0.5">
                 {highlights.map((item, idx) => (
                   <li
                     key={idx}
-                    className="inline-flex items-center gap-1.5 text-[11.5px] text-neutral-700"
+                    className="inline-flex items-center gap-1 text-[11px] text-neutral-700"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
                     <span>{item}</span>
@@ -279,46 +310,46 @@ export function BuyerApp() {
             type="button"
             onClick={() => setQrOpen(true)}
             aria-label="放大查看商家微信二维码"
-            className="group flex flex-col items-center w-[92px] p-1.5 rounded-[18px] bg-white ring-1 ring-black/8 shadow-xs hover:ring-emerald-500/40 active:scale-[0.97] transition cursor-pointer"
+            className="group flex flex-col items-center w-[76px] p-1 rounded-[15px] bg-white ring-1 ring-black/8 shadow-xs hover:ring-emerald-500/40 active:scale-[0.97] transition cursor-pointer"
           >
             <img
               id="qr-thumb"
               src={config.contact.qrImage}
               alt={`${config.brand.name}微信二维码`}
-              className="w-[78px] h-[94px] object-contain rounded-xl bg-white"
+              className="w-[64px] h-[74px] object-contain rounded-[10px] bg-white"
             />
-            <span className="mt-1 text-[10.5px] text-neutral-500 group-hover:text-emerald-700 leading-none">
+            <span className="mt-0.5 text-[9.5px] text-neutral-500 group-hover:text-emerald-700 leading-none">
               {config.contact.qrCaption}
             </span>
           </button>
         </div>
 
-        {/* 底部主交互行（严格 40px size="md"，微信号信息在左 + GlassActionButton 液滴按钮在右） */}
-        <div className="flex items-center justify-between gap-2 pt-0.5">
+        {/* 底部紧凑交互行（严格 32px size="sm"：微信号在左 + GlassActionButton 液滴按钮在右） */}
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-black/[0.05]">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-emerald-500/12 text-emerald-700 shrink-0">
-              <WechatIcon className="w-[18px] h-[18px]" />
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-500/12 text-emerald-700 shrink-0">
+              <WechatIcon className="w-[15px] h-[15px]" />
             </span>
-            <div className="min-w-0 leading-tight">
-              <div className="text-[11px] text-neutral-500">{config.contact.wechatLabel}</div>
-              <div
+            <div className="min-w-0 flex items-baseline gap-1.5 truncate">
+              <span className="text-[11px] text-neutral-500 shrink-0">{config.contact.wechatLabel}</span>
+              <span
                 id="wechat-id"
-                className="font-mono-num text-[14px] font-bold text-neutral-900 truncate select-all"
+                className="font-mono-num text-[13.5px] font-bold text-neutral-900 truncate select-all"
               >
                 {config.contact.wechatId}
-              </div>
+              </span>
             </div>
           </div>
 
           <GlassActionButton
             id="copy-wechat-btn"
             material="tinted"
-            size="md"
+            size="sm"
             className="bg-emerald-600 text-white font-semibold shrink-0"
             icon={<CopyIcon />}
             pendingLabel="复制中"
             successLabel="已复制"
-            errorLabel="重试复制"
+            errorLabel="重试"
             resetAfter={2200}
             onAction={handleCopyWechatAction}
           >
@@ -382,41 +413,7 @@ export function BuyerApp() {
               }`}
             >
               <div className="pointer-events-auto w-full flex justify-center">
-                {collapsed ? (
-                  /* 折叠态：统一 40px size="md" GlassButtonGroup 灵动胶囊 */
-                  <div id="promo-collapsed-pill" className="inline-flex items-center">
-                    <GlassButtonGroup aria-label="快捷客服胶囊" size="md">
-                      <GlassButtonGroupItem
-                        id="mini-copy-wechat-btn"
-                        className="text-neutral-900"
-                        onClick={handleCopyWechatSimple}
-                      >
-                        <WechatIcon className="w-4 h-4 text-emerald-600" />
-                        <span>{copiedMini ? '已复制' : `复制 ${config.contact.wechatId}`}</span>
-                      </GlassButtonGroupItem>
-                      <GlassButtonGroupSeparator />
-                      <GlassButtonGroupItem
-                        id="mini-qr-btn"
-                        aria-label="打开微信二维码"
-                        reveal="二维码"
-                        className="text-neutral-800"
-                        onClick={() => setQrOpen(true)}
-                      >
-                        <QrIcon className="w-4 h-4" />
-                      </GlassButtonGroupItem>
-                      <GlassButtonGroupSeparator />
-                      <GlassButtonGroupItem
-                        id="expand-promo-btn"
-                        className="text-neutral-900"
-                        onClick={() => setCollapsed(false)}
-                      >
-                        展开
-                      </GlassButtonGroupItem>
-                    </GlassButtonGroup>
-                  </div>
-                ) : (
-                  renderPromoCard(true)
-                )}
+                {collapsed ? renderCollapsedPill() : renderPromoCard(true, true)}
               </div>
             </header>
 
@@ -510,36 +507,36 @@ export function BuyerApp() {
       <LiquidBackdrop />
 
       <main className="relative z-10 w-full max-w-[460px] flex flex-col gap-4">
-        {renderPromoCard(false)}
+        {renderPromoCard(false, false)}
 
         <GlassCard
           id="state-view"
           blur={3}
-          tint={0.76}
-          className="w-full p-5 flex flex-col gap-4"
+          tint={0.78}
+          className="w-full px-6 py-7 sm:px-7 sm:py-8 flex flex-col gap-5 sm:gap-6"
         >
-          <div className={`flex gap-3 ${isValidLanding ? 'items-center' : 'items-start'}`}>
+          <div className="flex flex-col items-center text-center gap-3">
             <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+              className={`w-14 h-14 rounded-[20px] flex items-center justify-center shrink-0 ring-1 ${
                 isValidLanding
-                  ? 'bg-emerald-500/15 text-emerald-700'
+                  ? 'bg-emerald-500/14 text-emerald-700 ring-emerald-600/15'
                   : isInvalid
-                    ? 'bg-red-500/15 text-red-600'
-                    : 'bg-amber-500/15 text-amber-700'
+                    ? 'bg-red-500/14 text-red-600 ring-red-600/15'
+                    : 'bg-amber-500/14 text-amber-700 ring-amber-600/15'
               }`}
             >
               {isValidLanding ? (
-                <ShieldCheckIcon className="w-5 h-5" />
+                <ShieldCheckIcon className="w-7 h-7" />
               ) : isInvalid ? (
-                <AlertIcon className="w-5 h-5" />
+                <AlertIcon className="w-7 h-7" />
               ) : (
-                <InfoIcon className="w-5 h-5" />
+                <InfoIcon className="w-7 h-7" />
               )}
             </div>
             <div className="min-w-0">
               <h2
                 id="state-title"
-                className="m-0 text-[16px] font-bold tracking-tight text-neutral-900"
+                className="m-0 text-[21px] sm:text-[22px] font-bold tracking-tight text-neutral-900"
               >
                 {isValidLanding
                   ? '专属核销通道已就绪'
@@ -550,7 +547,7 @@ export function BuyerApp() {
               {!isValidLanding && (
                 <p
                   id="state-desc"
-                  className="m-0 mt-1 text-[13px] leading-relaxed text-neutral-600"
+                  className="m-0 mt-2 text-[13.5px] leading-relaxed text-neutral-600"
                 >
                   {isInvalid
                     ? '链接中的卡密包含不允许的字符或长度异常，系统已拦截跳转以保障安全。请联系上方客服微信核实。'
@@ -562,22 +559,20 @@ export function BuyerApp() {
 
           {isValidLanding && tokenState.targetUrl && (
             <>
-              <div className="rounded-2xl bg-black/[0.04] ring-1 ring-black/[0.06] px-3.5 py-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-neutral-500 shrink-0">当前卡密凭证</span>
-                  <span
-                    id="meta-token-value"
-                    className="font-mono-num font-bold text-neutral-900 truncate select-all"
-                  >
-                    {tokenState.token}
-                  </span>
-                </div>
+              <div className="rounded-[20px] bg-black/[0.035] ring-1 ring-black/[0.06] px-5 py-4 flex flex-col items-center gap-1.5 text-center">
+                <span className="text-[12px] font-medium text-neutral-500">当前卡密凭证</span>
+                <span
+                  id="meta-token-value"
+                  className="font-mono-num text-[21px] sm:text-[23px] font-bold tracking-[0.06em] text-neutral-950 select-all break-all"
+                >
+                  {tokenState.token}
+                </span>
               </div>
 
               <GlassButton
                 id="state-cta-link"
                 material="tinted"
-                size="lg"
+                size="xl"
                 asChild
                 className="w-full bg-neutral-900 text-white font-semibold"
                 icon={<ArrowUpRightIcon />}
