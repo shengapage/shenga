@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GlassActionButton,
-  GlassBadge,
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -195,8 +194,8 @@ export function BuyerApp() {
         tint={floating ? 0.8 : 0.76}
         className="w-full p-4 flex flex-col gap-3"
       >
-        {/* 顶栏：品牌头像 + 名称 + 图标收起按钮（统一 size="sm" 32px 行） */}
-        <div className="flex items-center justify-between gap-2 pr-14">
+        {/* 顶栏：品牌头像 + 名称 + 精致状态标签（对齐卡片内边距，不破坏圆角轮廓） */}
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               id="brand-monogram"
@@ -219,17 +218,28 @@ export function BuyerApp() {
             </div>
           </div>
 
-          {floating && (
-            <GlassButton
-              id="toggle-promo-btn"
-              material="tinted"
-              size="sm"
-              className="w-8 !px-0 bg-white text-neutral-700 shrink-0"
-              icon={<ChevronUpIcon />}
-              aria-label="收起引流名片"
-              onClick={() => setCollapsed(true)}
-            />
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {shortBadge && (
+              <span
+                id="brand-badge"
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20 whitespace-nowrap"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                {shortBadge}
+              </span>
+            )}
+            {floating && (
+              <GlassButton
+                id="toggle-promo-btn"
+                material="tinted"
+                size="sm"
+                className="w-8 !px-0 bg-white text-neutral-700 shrink-0"
+                icon={<ChevronUpIcon />}
+                aria-label="收起引流名片"
+                onClick={() => setCollapsed(true)}
+              />
+            )}
+          </div>
         </div>
 
         {/* 中部：左主文案 + 右真实微信二维码缩略图 */}
@@ -316,13 +326,6 @@ export function BuyerApp() {
           </GlassActionButton>
         </div>
       </GlassCard>
-
-      {/* 原版 GlassBadge 流动玻璃短词徽标，悬停卡片时文字自动加速流过折射玻璃 */}
-      {shortBadge && (
-        <GlassBadge className="absolute -top-2 right-3 bg-emerald-600 text-white shadow-sm">
-          {shortBadge}
-        </GlassBadge>
-      )}
     </div>
   );
 
