@@ -273,29 +273,23 @@ export function BuyerApp() {
           </div>
         </div>
 
-        {/* 中部紧凑双栏：左（主标题 + 完整说明 + 两条卖点） / 右（紧凑二维码缩略卡） */}
-        <div className="grid grid-cols-[minmax(0,1fr)_76px] gap-2.5 items-center">
-          <div className="min-w-0 flex flex-col gap-1">
-            <h1
-              id="promo-headline"
-              className="m-0 text-[14px] sm:text-[14.5px] font-bold leading-snug tracking-tight text-neutral-900"
-            >
-              {config.brand.headline}
-            </h1>
+        {/* 中部紧凑双栏：左（完整说明 + 两条绿色卖点，去掉重复大标题进一步压缩高度） / 右（紧凑二维码缩略卡） */}
+        <div className="grid grid-cols-[minmax(0,1fr)_66px] gap-2.5 items-center">
+          <div className="min-w-0 flex flex-col gap-1.5">
             {config.brand.description && (
               <p
                 id="promo-desc"
-                className="m-0 text-[11px] leading-snug text-neutral-600"
+                className="m-0 text-[11.5px] leading-snug text-neutral-700"
               >
                 {config.brand.description}
               </p>
             )}
             {highlights.length > 0 && (
-              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-2.5 gap-y-0.5">
+              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-3 gap-y-0.5">
                 {highlights.map((item, idx) => (
                   <li
                     key={idx}
-                    className="inline-flex items-center gap-1 text-[11px] text-neutral-700"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-800"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
                     <span>{item}</span>
@@ -310,13 +304,13 @@ export function BuyerApp() {
             type="button"
             onClick={() => setQrOpen(true)}
             aria-label="放大查看商家微信二维码"
-            className="group flex flex-col items-center w-[76px] p-1 rounded-[15px] bg-white ring-1 ring-black/8 shadow-xs hover:ring-emerald-500/40 active:scale-[0.97] transition cursor-pointer"
+            className="group flex flex-col items-center w-[66px] p-1 rounded-[13px] bg-white ring-1 ring-black/8 shadow-xs hover:ring-emerald-500/40 active:scale-[0.97] transition cursor-pointer"
           >
             <img
               id="qr-thumb"
               src={config.contact.qrImage}
               alt={`${config.brand.name}微信二维码`}
-              className="w-[64px] h-[74px] object-contain rounded-[10px] bg-white"
+              className="w-[54px] h-[62px] object-contain rounded-[9px] bg-white"
             />
             <span className="mt-0.5 text-[9.5px] text-neutral-500 group-hover:text-emerald-700 leading-none">
               {config.contact.qrCaption}
