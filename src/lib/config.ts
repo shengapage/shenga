@@ -92,7 +92,7 @@ export function getAppConfig(): AppConfig {
       wechatLabel: '客服微信号',
       copyButtonText: '复制微信',
       copiedText: '已复制微信号',
-      qrImage: './assets/images/wechat-qr.jpg',
+      qrImage: './assets/images/wechat-qr.png',
       qrCaption: '扫码或放大',
       qrModalTip: '手机端可直接长按二维码识别添加，或截屏后打开微信扫一扫',
       serviceHours: '四川 成都 · 客服在线',

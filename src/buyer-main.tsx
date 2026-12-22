@@ -8,3 +8,4 @@ createRoot(document.getElementById('root')!).render(
     <BuyerApp />
   </StrictMode>
 );
+document.getElementById('boot-shell-css')?.remove();

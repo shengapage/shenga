@@ -1,4 +1,26 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../../index.html";
+@source "../../merchant.html";
+@source "../pages/BuyerApp.tsx";
+@source "../pages/MerchantApp.tsx";
+@source "../components/Icons.tsx";
+@source "../components/LiquidBackdrop.tsx";
+@source "../components/QrDialog.tsx";
+@source "../components/OverlayView.tsx";
+@source "../components/DeferredToaster.tsx";
+@source "../components/liquid-glass/glass-layer.tsx";
+@source "../components/liquid-glass/glass-card.tsx";
+@source "../components/liquid-glass/glass-button.tsx";
+@source "../components/liquid-glass/glass-action-button.tsx";
+@source "../components/liquid-glass/glass-button-group.tsx";
+@source "../components/liquid-glass/glass-dialog.tsx";
+@source "../components/liquid-glass/glass-toast.tsx";
+@source "../components/liquid-glass/glass-tabs.tsx";
+@source "../components/liquid-glass/glass-lens.tsx";
+@source "../components/liquid-glass/glass-input.tsx";
+@source "../components/liquid-glass/glass-counter.tsx";
+@source "../components/liquid-glass/controls/Switch.tsx";
+@source "../components/liquid-glass/controls/Icon.tsx";
 
 @layer base {
   html {

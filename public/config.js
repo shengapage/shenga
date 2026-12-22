@@ -79,8 +79,8 @@
       wechatLabel: '客服微信号',
       copyButtonText: '复制微信',
       copiedText: '已复制微信号',
-      // 相对路径，自动兼容 GitHub Pages 子路径
-      qrImage: './assets/images/wechat-qr.jpg',
+      // 相对路径，自动兼容 GitHub Pages 子路径（已裁剪压缩为 280x280 纯二维码 PNG，约 4.4 KB）
+      qrImage: './assets/images/wechat-qr.png',
       qrCaption: '扫码或放大',
       qrModalTip: '手机端可直接长按二维码识别添加，或截屏后打开微信扫一扫',
       serviceHours: '四川 成都 · 客服在线'

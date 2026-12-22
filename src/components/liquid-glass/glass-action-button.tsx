@@ -53,7 +53,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSPropert
 import { flushSync } from 'react-dom'
 
 import { GlassLayer, type GlassMaterial } from './glass-layer'
-import { sweepFrom, sweepPage, type SWEEP, type SweepFrom } from './glass-sweep'
+import type { SWEEP, SweepFrom } from './glass-sweep'
 
 export type GlassActionState = 'idle' | 'pending' | 'success'
 
@@ -283,10 +283,12 @@ export function GlassActionButton({
     // A failed action lets the page go by itself (`sweepPage` does that); the button is told here.
     // Clear glass shows the page, so the ring crosses it as it crosses the page: kept clear of the
     // ring, as a filled button is, it would be a hole of the page's colour in the band.
-    const from = sweepFrom(host, turn.from)
-    if (material === 'clear') from.under = null
-    if (sweepPage({ ...from, colors: turn.colors, tune: turn.tune, work, change })) work.catch(fail)
-    else work.then(change, fail)
+    void import('./glass-sweep').then(({ sweepFrom, sweepPage }) => {
+      const from = sweepFrom(host, turn.from)
+      if (material === 'clear') from.under = null
+      if (sweepPage({ ...from, colors: turn.colors, tune: turn.tune, work, change })) work.catch(fail)
+      else work.then(change, fail)
+    }, () => work.then(change, fail))
   }
 
   const swap = touched ? { 'data-glass-in': '' } : {}

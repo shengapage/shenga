@@ -1,37 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  GlassActionButton,
-  GlassButton,
-  GlassButtonGroup,
-  GlassButtonGroupItem,
-  GlassButtonGroupSeparator,
-  GlassCard,
-  setGlassTempo
-} from '@/components/liquid-glass';
-import {
-  GlassDialog,
-  GlassDialogClose,
-  GlassDialogContent,
-  GlassDialogDescription,
-  GlassDialogFooter,
-  GlassDialogTitle
-} from '@/components/liquid-glass/glass-dialog';
-import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
+import { setGlassTempo } from '@/components/liquid-glass/engine';
+import { DeferredToaster, preloadGlassToast, showGlassToast } from '@/components/DeferredToaster';
 import { LiquidBackdrop } from '@/components/LiquidBackdrop';
 import {
   AlertIcon,
   ArrowUpRightIcon,
   ChevronUpIcon,
   CopyIcon,
-  EyeOffIcon,
   InfoIcon,
-  QrIcon,
-  RefreshIcon,
   ShieldCheckIcon,
   WechatIcon
 } from '@/components/Icons';
 import { getAppConfig } from '@/lib/config';
 import { copyText, extractTokenFromLocation, getTargetSpec } from '@/lib/core.js';
+
+const LazyQrDialog = lazy(() => import('@/components/QrDialog'));
+const LazyOverlayView = lazy(() => import('@/components/OverlayView'));
 
 export function BuyerApp() {
   const config = useMemo(() => getAppConfig(), []);
@@ -45,6 +32,7 @@ export function BuyerApp() {
   );
   const [overlayHidden, setOverlayHidden] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [qrMounted, setQrMounted] = useState(false);
   const [copiedMini, setCopiedMini] = useState(false);
   const [frameKey, setFrameKey] = useState(0);
   const [frameLoading, setFrameLoading] = useState(true);
@@ -80,141 +68,66 @@ export function BuyerApp() {
     };
   }, [isOverlayMode, tokenState.targetUrl, frameKey]);
 
+  const handleOpenQr = useCallback(() => {
+    setQrMounted(true);
+    setQrOpen(true);
+  }, []);
+
   /** 返回真实 Promise 供 GlassActionButton 液滴融合态驱动 */
   const handleCopyWechatAction = useCallback(async () => {
     const wechatId = (config.contact.wechatId || '').trim();
     if (!wechatId) {
-      toast.error('暂未配置微信号');
+      void showGlassToast('error', '暂未配置微信号');
       throw new Error('empty wechat');
     }
     const ok = await copyText(wechatId);
     if (!ok) {
-      toast.error('复制失败，请长按微信号手动复制');
+      void showGlassToast('error', '复制失败，请长按微信号手动复制');
       throw new Error('copy failed');
     }
-    toast.success(`${config.contact.copiedText || '已复制微信号'}：${wechatId}`);
+    void showGlassToast('success', `${config.contact.copiedText || '已复制微信号'}：${wechatId}`);
   }, [config.contact.copiedText, config.contact.wechatId]);
 
   const handleCopyWechatSimple = useCallback(async () => {
     const wechatId = (config.contact.wechatId || '').trim();
     if (!wechatId) {
-      toast.error('暂未配置微信号');
+      void showGlassToast('error', '暂未配置微信号');
       return;
     }
     const ok = await copyText(wechatId);
     if (ok) {
       setCopiedMini(true);
-      toast.success(`${config.contact.copiedText || '已复制微信号'}：${wechatId}`);
+      void showGlassToast('success', `${config.contact.copiedText || '已复制微信号'}：${wechatId}`);
       if (miniTimerRef.current) window.clearTimeout(miniTimerRef.current);
       miniTimerRef.current = window.setTimeout(() => setCopiedMini(false), 1800);
     } else {
-      toast.error('复制失败，请长按微信号手动复制');
+      void showGlassToast('error', '复制失败，请长按微信号手动复制');
     }
   }, [config.contact.copiedText, config.contact.wechatId]);
 
   const handleReloadFrame = useCallback(() => {
     setFrameKey((k) => k + 1);
-    toast('正在重新加载官方原网页…');
+    void showGlassToast('info', '正在重新加载官方原网页…');
   }, []);
 
-  const overlayPos = config.site.overlay?.position === 'bottom' ? 'bottom' : 'top';
-  const showEdgeVeil = config.site.overlay?.edgeVeil !== false;
-  const showBottomDock = config.site.overlay?.showBottomDock !== false;
   const highlights = (config.brand.highlights || []).filter(Boolean);
   const shortBadge = (config.brand.badge || '').trim().slice(0, 4);
 
-  const qrDialog = (
-    <GlassDialog open={qrOpen} onOpenChange={setQrOpen}>
-      <GlassDialogContent className="w-[min(92vw,372px)]">
-        <GlassDialogTitle className="text-center text-base font-bold text-neutral-900">
-          {config.brand.name} · 微信二维码
-        </GlassDialogTitle>
-        <GlassDialogDescription className="text-center text-xs text-neutral-600">
-          {config.brand.headline}
-        </GlassDialogDescription>
-
-        <div className="my-4 flex flex-col items-center gap-3">
-          <div className="w-[232px] max-h-[300px] rounded-[22px] bg-white p-2 shadow-sm ring-1 ring-black/8 overflow-hidden flex items-center justify-center">
-            <img
-              id="qr-modal-img"
-              src={config.contact.qrImage}
-              alt={`${config.brand.name}微信二维码`}
-              className="w-full h-auto max-h-[280px] object-contain rounded-xl"
-            />
-          </div>
-
-          <div className="w-full flex items-center justify-between gap-2 rounded-full bg-emerald-500/10 ring-1 ring-emerald-600/20 pl-4 pr-1.5 py-1">
-            <div className="min-w-0 flex items-center gap-2">
-              <WechatIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-              <div className="min-w-0 leading-tight">
-                <div className="text-[11px] text-neutral-600">{config.contact.wechatLabel}</div>
-                <div
-                  id="qr-modal-wechat-id"
-                  className="font-mono-num text-[13px] font-bold text-neutral-900 truncate select-all"
-                >
-                  {config.contact.wechatId}
-                </div>
-              </div>
-            </div>
-            <GlassButton
-              id="qr-modal-copy-btn"
-              material="tinted"
-              size="sm"
-              className="bg-emerald-600 text-white font-semibold shrink-0"
-              onClick={handleCopyWechatSimple}
-            >
-              {copiedMini ? '已复制' : config.contact.copyButtonText}
-            </GlassButton>
-          </div>
-
-          <p className="m-0 text-[11.5px] text-neutral-500 text-center">
-            {config.contact.qrModalTip}
-          </p>
-        </div>
-
-        <GlassDialogFooter>
-          <GlassDialogClose id="qr-modal-close">关闭</GlassDialogClose>
-        </GlassDialogFooter>
-      </GlassDialogContent>
-    </GlassDialog>
-  );
-
-  const renderCollapsedPill = () => (
-    <div id="promo-collapsed-pill" className="inline-flex items-center">
-      <GlassButtonGroup aria-label="快捷客服胶囊" size="md">
-        <GlassButtonGroupItem
-          id="mini-copy-wechat-btn"
-          className="text-neutral-900"
-          onClick={handleCopyWechatSimple}
-        >
-          <WechatIcon className="w-4 h-4 text-emerald-600" />
-          <span>{copiedMini ? '已复制' : `客服 ${config.contact.wechatId}`}</span>
-        </GlassButtonGroupItem>
-        <GlassButtonGroupSeparator />
-        <GlassButtonGroupItem
-          id="mini-qr-btn"
-          aria-label="打开微信二维码"
-          reveal="二维码"
-          className="text-neutral-800"
-          onClick={() => setQrOpen(true)}
-        >
-          <QrIcon className="w-4 h-4" />
-        </GlassButtonGroupItem>
-        <GlassButtonGroupSeparator />
-        <GlassButtonGroupItem
-          id="expand-promo-btn"
-          className="text-neutral-900"
-          onClick={() => setCollapsed(false)}
-        >
-          展开
-        </GlassButtonGroupItem>
-      </GlassButtonGroup>
-    </div>
-  );
+  const qrDialog = qrMounted ? (
+    <Suspense fallback={null}>
+      <LazyQrDialog
+        open={qrOpen}
+        onOpenChange={setQrOpen}
+        config={config}
+        copiedMini={copiedMini}
+        onCopyWechat={handleCopyWechatSimple}
+      />
+    </Suspense>
+  ) : null;
 
   /**
-   * 精简紧凑版商家液态玻璃引流卡（保留全部宣传说明与卖点，紧凑排版把视觉主比重留给下方核心核销卡）：
-   * - 保留品牌、内嵌「赠周号」胶囊、主文案、说明文字、核心卖点、可放大二维码与一键复制液滴按钮
+   * 精简紧凑版商家液态玻璃引流卡：
+   * - 保留品牌、内嵌「赠周号」胶囊、说明文字、核心卖点、裁剪优化后的正方形二维码与一键复制液滴按钮
    * - 严禁覆写玻璃按钮高度 h-*，底部交互行统一使用 size="sm"(32px)
    */
   const renderPromoCard = (floating: boolean, collapsible = true) => (
@@ -273,8 +186,8 @@ export function BuyerApp() {
           </div>
         </div>
 
-        {/* 中部紧凑双栏：左（完整说明 + 两条绿色卖点，去掉重复大标题进一步压缩高度） / 右（紧凑二维码缩略卡） */}
-        <div className="grid grid-cols-[minmax(0,1fr)_66px] gap-2.5 items-center">
+        {/* 中部紧凑双栏：左（完整说明 + 两条绿色卖点） / 右（裁剪后正方形二维码缩略卡） */}
+        <div className="grid grid-cols-[minmax(0,1fr)_68px] gap-2.5 items-center">
           <div className="min-w-0 flex flex-col gap-1.5">
             {config.brand.description && (
               <p
@@ -302,17 +215,24 @@ export function BuyerApp() {
           <button
             id="qr-card-btn"
             type="button"
-            onClick={() => setQrOpen(true)}
+            onClick={handleOpenQr}
+            onPointerEnter={() => {
+              void import('@/components/QrDialog');
+            }}
             aria-label="放大查看商家微信二维码"
-            className="group flex flex-col items-center w-[66px] p-1 rounded-[13px] bg-white ring-1 ring-black/8 shadow-xs hover:ring-emerald-500/40 active:scale-[0.97] transition cursor-pointer"
+            className="group flex flex-col items-center w-[68px] p-1 rounded-[13px] bg-white ring-1 ring-black/8 shadow-xs hover:ring-emerald-500/40 active:scale-[0.97] transition cursor-pointer"
           >
             <img
               id="qr-thumb"
               src={config.contact.qrImage}
               alt={`${config.brand.name}微信二维码`}
-              className="w-[54px] h-[62px] object-contain rounded-[9px] bg-white"
+              width={56}
+              height={56}
+              decoding="async"
+              fetchPriority="high"
+              className="w-[56px] h-[56px] object-contain rounded-[8px] bg-white"
             />
-            <span className="mt-0.5 text-[9.5px] text-neutral-500 group-hover:text-emerald-700 leading-none">
+            <span className="mt-1 text-[9.5px] text-neutral-500 group-hover:text-emerald-700 leading-none">
               {config.contact.qrCaption}
             </span>
           </button>
@@ -345,6 +265,9 @@ export function BuyerApp() {
             successLabel="已复制"
             errorLabel="重试"
             resetAfter={2200}
+            onPointerDown={() => {
+              void preloadGlassToast();
+            }}
             onAction={handleCopyWechatAction}
           >
             {config.contact.copyButtonText}
@@ -355,138 +278,36 @@ export function BuyerApp() {
   );
 
   // ============================================================================
-  // 模式一：全屏原网站底层 + 液态玻璃悬浮覆盖（覆盖原站顶部/底部，非镜像）
+  // 模式一：全屏原网站底层 + 液态玻璃悬浮覆盖（按需懒加载，落地页模式不下载此块）
   // ============================================================================
   if (isOverlayMode && tokenState.targetUrl) {
     return (
-      <div className="relative w-screen h-[100dvh] overflow-hidden select-none">
-        <LiquidBackdrop />
-
-        {/* 原网站 100% 全屏铺满底层 */}
-        <iframe
-          key={frameKey}
-          id="target-frame"
-          src={tokenState.targetUrl}
-          title={targetSpec.displayName}
-          referrerPolicy="no-referrer"
-          allow="camera; microphone; fullscreen; clipboard-write"
-          allowFullScreen
-          onLoad={() => setFrameLoading(false)}
-          className="fixed inset-0 z-10 w-full h-full border-0 bg-transparent"
+      <Suspense fallback={null}>
+        <LazyOverlayView
+          config={config}
+          targetUrl={tokenState.targetUrl}
+          targetDisplayName={targetSpec.displayName}
+          allowedHost={targetSpec.allowedHost}
+          frameKey={frameKey}
+          frameLoading={frameLoading}
+          onFrameLoad={() => setFrameLoading(false)}
+          collapsed={collapsed}
+          onExpand={() => setCollapsed(false)}
+          overlayHidden={overlayHidden}
+          onHideOverlay={() => {
+            setOverlayHidden(true);
+            void showGlassToast('info', '已隐藏浮层，点击右下角「客服」可随时呼出');
+          }}
+          onRestoreOverlay={() => setOverlayHidden(false)}
+          copiedMini={copiedMini}
+          onCopyWechatSimple={handleCopyWechatSimple}
+          onOpenQr={handleOpenQr}
+          onReloadFrame={handleReloadFrame}
+          promoCard={renderPromoCard(true, true)}
+          qrDialog={qrDialog}
+          toaster={<DeferredToaster side="top" align="center" labels={{ less: '收起', clear: '清空' }} />}
         />
-
-        {frameLoading && (
-          <div
-            id="frame-loading"
-            className="fixed inset-0 z-20 pointer-events-none flex items-center justify-center"
-          >
-            <GlassCard blur={4} tint={0.85} className="rounded-full px-5 py-2.5 flex items-center gap-2.5">
-              <span className="w-4 h-4 rounded-full border-2 border-neutral-900/20 border-t-neutral-900 animate-spin" />
-              <span className="text-xs font-medium text-neutral-800">
-                正在安全连接 {targetSpec.allowedHost}…
-              </span>
-            </GlassCard>
-          </div>
-        )}
-
-        {!overlayHidden ? (
-          <>
-            {/* 主引流覆盖区：覆盖原网站顶部（或底部）区域 */}
-            <header
-              aria-label="商家液态玻璃引流覆盖栏"
-              className={`fixed inset-x-0 z-30 pointer-events-none flex flex-col items-center px-3 ${
-                overlayPos === 'bottom'
-                  ? 'bottom-0 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-6'
-                  : 'top-0 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-6'
-              } ${
-                showEdgeVeil
-                  ? overlayPos === 'bottom'
-                    ? 'overlay-bottom-veil'
-                    : 'overlay-top-veil'
-                  : ''
-              }`}
-            >
-              <div className="pointer-events-auto w-full flex justify-center">
-                {collapsed ? renderCollapsedPill() : renderPromoCard(true, true)}
-              </div>
-            </header>
-
-            {/* 底部悬浮液态玻璃操作行（严格 40px size="md"，gap-2 = 8px） */}
-            {showBottomDock && (
-              <div
-                aria-label="原网页快捷操作栏"
-                className={`fixed inset-x-0 z-30 pointer-events-none flex justify-center px-3 ${
-                  overlayPos === 'bottom'
-                    ? 'top-0 pt-[calc(12px+env(safe-area-inset-top,0px))]'
-                    : 'bottom-0 pb-[calc(16px+env(safe-area-inset-bottom,0px))]'
-                }`}
-              >
-                <div className="pointer-events-auto flex items-center gap-2">
-                  <GlassButtonGroup aria-label="原网页工具" size="md">
-                    <GlassButtonGroupItem
-                      id="reload-frame-btn"
-                      aria-label="刷新原网页"
-                      reveal="刷新"
-                      className="text-neutral-800"
-                      onClick={handleReloadFrame}
-                    >
-                      <RefreshIcon className="w-4 h-4" />
-                    </GlassButtonGroupItem>
-                    <GlassButtonGroupSeparator />
-                    <GlassButtonGroupItem
-                      id="hide-overlay-btn"
-                      aria-label="隐藏悬浮名片"
-                      reveal="隐藏"
-                      className="text-neutral-800"
-                      onClick={() => {
-                        setOverlayHidden(true);
-                        toast('已隐藏浮层，点击右下角「客服」可随时呼出');
-                      }}
-                    >
-                      <EyeOffIcon className="w-4 h-4" />
-                    </GlassButtonGroupItem>
-                  </GlassButtonGroup>
-
-                  <GlassButton
-                    id="direct-open-link"
-                    material="tinted"
-                    size="md"
-                    asChild
-                    className="bg-neutral-900 text-white font-semibold"
-                    icon={<ArrowUpRightIcon />}
-                    iconPosition="end"
-                  >
-                    <a
-                      href={tokenState.targetUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      referrerPolicy="no-referrer"
-                    >
-                      原网页打开
-                    </a>
-                  </GlassButton>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="fixed right-3.5 bottom-[calc(18px+env(safe-area-inset-bottom,0px))] z-30">
-            <GlassButton
-              id="restore-overlay-btn"
-              material="tinted"
-              size="md"
-              className="bg-emerald-600 text-white font-semibold"
-              icon={<WechatIcon />}
-              onClick={() => setOverlayHidden(false)}
-            >
-              客服
-            </GlassButton>
-          </div>
-        )}
-
-        {qrDialog}
-        <GlassToaster side="top" align="center" labels={{ less: '收起', clear: '清空' }} />
-      </div>
+      </Suspense>
     );
   }
 
@@ -586,7 +407,7 @@ export function BuyerApp() {
       </main>
 
       {qrDialog}
-      <GlassToaster side="bottom" align="center" labels={{ less: '收起', clear: '清空' }} />
+      <DeferredToaster side="bottom" align="center" labels={{ less: '收起', clear: '清空' }} />
     </div>
   );
 }

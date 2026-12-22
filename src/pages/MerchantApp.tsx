@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
 import {
-  GlassActionButton,
-  GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
-  GlassButtonGroupSeparator,
-  GlassCounter,
-  GlassTabs,
-  setGlassTempo
-} from '@/components/liquid-glass';
+  GlassButtonGroupSeparator
+} from '@/components/liquid-glass/glass-button-group';
+import { GlassCounter } from '@/components/liquid-glass/glass-counter';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
+import { setGlassTempo } from '@/components/liquid-glass/engine';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import {
   GlassDialog,
