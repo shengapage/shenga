@@ -19,34 +19,47 @@ function loadExternalConfig() {
 const config = loadExternalConfig();
 
 test('自动识别当前部署地址：兼容自定义域名、GitHub Pages 子路径及本地文件', () => {
+  const autoConfig = structuredClone(config);
+  autoConfig.site.baseUrl = '';
+
   assert.deepEqual(
-    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://shop.example.com', pathname: '/merchant.html' }, config),
+    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://shop.example.com', pathname: '/merchant.html' }, autoConfig),
     { baseUrl: 'https://shop.example.com/', source: 'auto', isLocalFile: false }
   );
 
   assert.deepEqual(
-    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://shop.example.com', pathname: '/merchant' }, config),
+    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://shop.example.com', pathname: '/merchant' }, autoConfig),
     { baseUrl: 'https://shop.example.com/', source: 'auto', isLocalFile: false }
   );
 
   assert.deepEqual(
-    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://alice.github.io', pathname: '/vip-promo/merchant.html' }, config),
+    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://alice.github.io', pathname: '/vip-promo/merchant.html' }, autoConfig),
     { baseUrl: 'https://alice.github.io/vip-promo/', source: 'auto', isLocalFile: false }
   );
 
   assert.deepEqual(
-    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://alice.github.io', pathname: '/vip-promo/merchant' }, config),
+    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://alice.github.io', pathname: '/vip-promo/merchant' }, autoConfig),
     { baseUrl: 'https://alice.github.io/vip-promo/', source: 'auto', isLocalFile: false }
   );
 
   assert.deepEqual(
-    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://example.com', pathname: '/a/b/index.html' }, config),
+    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://example.com', pathname: '/a/b/index.html' }, autoConfig),
     { baseUrl: 'https://example.com/a/b/', source: 'auto', isLocalFile: false }
   );
 
   assert.deepEqual(
-    bridge.detectBaseUrl({ protocol: 'file:', href: 'file:///Users/demo/site/merchant.html' }, config),
+    bridge.detectBaseUrl({ protocol: 'file:', href: 'file:///Users/demo/site/merchant.html' }, autoConfig),
     { baseUrl: 'file:///Users/demo/site/index.html', source: 'local-file', isLocalFile: true }
+  );
+
+  // 默认配置固定输出自定义域名 https://shenga.uk/（即使从本地 file:// 或旧域名打开）
+  assert.deepEqual(
+    bridge.detectBaseUrl({ protocol: 'file:', href: 'file:///Users/demo/site/merchant.html' }, config),
+    { baseUrl: 'https://shenga.uk/', source: 'config', isLocalFile: false }
+  );
+  assert.deepEqual(
+    bridge.detectBaseUrl({ protocol: 'https:', origin: 'https://shengapage.github.io', pathname: '/shenga/merchant.html' }, config),
+    { baseUrl: 'https://shenga.uk/', source: 'config', isLocalFile: false }
   );
 
   const customCfg = structuredClone(config);

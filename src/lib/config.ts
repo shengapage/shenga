@@ -63,7 +63,7 @@ export function getAppConfig(): AppConfig {
       ...(raw.target || {})
     },
     site: {
-      baseUrl: '',
+      baseUrl: 'https://shenga.uk/',
       buyerTitle: '专属核销通道 · 加客服微 SHENGA009 领腾讯周号',
       merchantTitle: '卡密链接批量生成台 · 商家端',
       displayMode: 'landing',

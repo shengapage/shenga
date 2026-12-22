@@ -118,27 +118,35 @@ export function MerchantApp() {
     if (!trimmed) {
       setOverrideBaseUrl('');
       setDomainDialogOpen(false);
-      toast.success('已恢复自动识别当前部署地址');
+      toast.success(
+        detected.source === 'config'
+          ? `已恢复默认域名 ${detected.baseUrl}`
+          : '已恢复自动识别当前部署地址'
+      );
       return;
     }
     const normalized = normalizeBaseUrl(trimmed);
     if (!normalized) {
-      setDomainError('域名格式无效，请输入如 https://yourdomain.com/ 或 https://name.github.io/repo/');
+      setDomainError('域名格式无效，请输入如 https://shenga.uk/ 或 https://name.github.io/repo/');
       return;
     }
     setOverrideBaseUrl(normalized);
     setDomainError('');
     setDomainDialogOpen(false);
     toast.success(`已临时切换生成域名为 ${normalized}`);
-  }, [domainDraft]);
+  }, [detected.baseUrl, detected.source, domainDraft]);
 
   const handleResetDomain = useCallback(() => {
     setOverrideBaseUrl('');
     setDomainDraft('');
     setDomainError('');
     setDomainDialogOpen(false);
-    toast('已恢复自动识别当前部署地址');
-  }, []);
+    toast(
+      detected.source === 'config'
+        ? `已恢复默认域名 ${detected.baseUrl}`
+        : '已恢复自动识别当前部署地址'
+    );
+  }, [detected.baseUrl, detected.source]);
 
   const handleFillSample = useCallback(() => {
     setRawInput(config.merchant.sampleInput);
@@ -616,7 +624,7 @@ export function MerchantApp() {
                 setDomainDraft(val);
                 if (domainError) setDomainError('');
               }}
-              placeholder="https://yourdomain.com/ 或 https://name.github.io/repo/"
+              placeholder="https://shenga.uk/"
               clearLabel="清除域名"
               aria-label="临时买家端域名"
               autoComplete="off"
