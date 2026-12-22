@@ -564,7 +564,7 @@ export function BuyerApp() {
                   <span className="text-neutral-500 shrink-0">当前卡密凭证</span>
                   <span
                     id="meta-token-value"
-                    className="font-mono-num font-bold text-neutral-900 truncate"
+                    className="font-mono-num font-bold text-neutral-900 truncate select-all"
                   >
                     {tokenState.token}
                   </span>
