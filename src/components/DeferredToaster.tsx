@@ -57,11 +57,15 @@ export function DeferredToaster({ side = 'bottom', align = 'center', labels }: D
       void preloadGlassToast();
     };
     if (!loadedMod) {
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        idleId = (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
-          .requestIdleCallback(trigger, { timeout: 900 });
-      } else {
-        timerId = window.setTimeout(trigger, 500);
+      if (typeof window !== 'undefined') {
+        const w = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        };
+        if (w.requestIdleCallback) {
+          idleId = w.requestIdleCallback(trigger, { timeout: 900 });
+        } else {
+          timerId = window.setTimeout(trigger, 500);
+        }
       }
     }
 

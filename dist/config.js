@@ -14,10 +14,10 @@
      * 1. 目标原网站配置（严格安全白名单）
      * ------------------------------------------------------------------------
      * 仅允许提取、加载并跳转至此处指定的原网站，拦截一切未知域名与非法参数。
-     * 示例原链接：https://gg.xia.ink/tv#token=HD6KE2W3RQ
+     * 示例原链接：https://nian.585oc.cn/tv#token=DEMO8866AA
      */
     target: {
-      allowedOrigin: 'https://gg.xia.ink',
+      allowedOrigin: 'https://nian.585oc.cn',
       allowedPath: '/tv',
       tokenParam: 'token',
       tokenPattern: '^[A-Za-z0-9_-]{4,64}$',
@@ -92,9 +92,10 @@
     merchant: {
       defaultDeduplicate: true,
       exportFilenamePrefix: 'promo-links',
+      githubConfigEditUrl: 'https://github.com/shengapage/shenga/edit/main/public/config.js',
       sampleInput: [
-        'https://gg.xia.ink/tv#token=HD6KE2W3RQ',
-        'https://gg.xia.ink/tv#token=ABC123',
+        'https://nian.585oc.cn/tv#token=DEMO8866AA',
+        'https://nian.585oc.cn/tv#token=ABC123',
         'XK9M4P7Q2L',
         'VIP2026_DEMO01'
       ].join('\n')

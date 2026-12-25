@@ -9,7 +9,7 @@
   <title>专属核销通道 · 加客服微 SHENGA009 领腾讯周号</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23111318'/%3E%3Cpath d='M16 7l7 3v5.5c0 4.6-3 8.4-7 9.5-4-1.1-7-4.9-7-9.5V10l7-3z' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M13 16l2.2 2.2L19.5 14' fill='none' stroke='%2310b981' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preload" as="image" href="./assets/images/wechat-qr.png" fetchpriority="high">
-  <link rel="preconnect" href="https://gg.xia.ink" crossorigin>
+  <link rel="preconnect" href="https://nian.585oc.cn" crossorigin>
   <style id="boot-shell-css">
     .boot-wrap{position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(28px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px));box-sizing:border-box;font-family:"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;background:radial-gradient(62% 54% at 14% 12%,rgba(56,189,248,.52) 0%,rgba(56,189,248,.14) 52%,rgba(56,189,248,0) 100%),radial-gradient(56% 48% at 86% 16%,rgba(16,185,129,.44) 0%,rgba(16,185,129,.12) 50%,rgba(16,185,129,0) 100%),radial-gradient(58% 52% at 78% 86%,rgba(59,130,246,.42) 0%,rgba(99,102,241,.1) 52%,rgba(59,130,246,0) 100%),radial-gradient(52% 48% at 16% 84%,rgba(251,191,36,.34) 0%,rgba(251,191,36,.08) 54%,rgba(251,191,36,0) 100%),linear-gradient(142deg,#f3f8ff 0%,#e4effb 46%,#e7f6f0 100%)}
     .boot-main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:16px}
@@ -103,10 +103,23 @@
   </div>
   <script>
     (function(){
+      var CFG = /*__BOOT_CFG__*/{"origin":"https://nian.585oc.cn","path":"/tv","param":"token","pattern":"^[A-Za-z0-9_-]{4,64}$","wechat":"SHENGA009","qr":"./assets/images/wechat-qr.png"}/*__END_BOOT_CFG__*/;
       var raw = (location.hash || '').replace(/^#\/?/, '') || (location.search || '').replace(/^\?/, '');
-      var m = raw.match(/(?:^|&)token=([^&]+)/i);
-      var tok = m ? decodeURIComponent(m[1]).trim() : '';
-      var ok = /^[A-Za-z0-9_-]{4,64}$/.test(tok);
+      var tok = '';
+      var parts = raw ? raw.split('&') : [];
+      for (var i = 0; i < parts.length; i++) {
+        var seg = parts[i];
+        var eq = seg.indexOf('=');
+        if (eq === -1) continue;
+        var k = seg.slice(0, eq).replace(/^[/!?]+/, '');
+        if (k === CFG.param) {
+          try { tok = decodeURIComponent(seg.slice(eq + 1).trim()); } catch (e) { tok = seg.slice(eq + 1).trim(); }
+          break;
+        }
+      }
+      var re = /^[A-Za-z0-9_-]{4,64}$/;
+      try { re = new RegExp(CFG.pattern); } catch (e) {}
+      var ok = Boolean(tok) && re.test(tok);
       var t = document.getElementById('boot-title');
       var s = document.getElementById('boot-sub');
       var box = document.getElementById('boot-token-box');
@@ -115,7 +128,7 @@
       if (ok && val && box && cta) {
         val.textContent = tok;
         box.classList.remove('boot-hidden');
-        cta.href = 'https://gg.xia.ink/tv#token=' + encodeURIComponent(tok);
+        cta.href = CFG.origin + CFG.path + '#' + CFG.param + '=' + encodeURIComponent(tok);
         cta.classList.remove('boot-hidden');
       } else if (t && s) {
         t.textContent = tok ? '卡密参数格式无效' : '请使用完整专属链接访问';
@@ -128,7 +141,7 @@
       if (cb) {
         cb.onclick = function(){
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText('SHENGA009').then(function(){ cb.textContent = '已复制'; });
+            navigator.clipboard.writeText(CFG.wechat).then(function(){ cb.textContent = '已复制'; });
           }
         };
       }

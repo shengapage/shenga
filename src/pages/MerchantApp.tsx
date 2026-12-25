@@ -35,9 +35,11 @@ import {
   copyText,
   detectBaseUrl,
   downloadTxt,
+  formatTargetConfigSnippet,
   getTargetSpec,
   normalizeBaseUrl,
-  parseBatchInput
+  parseBatchInput,
+  parseTargetUrlSpec
 } from '@/lib/core.js';
 
 type OutputView = 'text' | 'list';
@@ -59,6 +61,10 @@ export function MerchantApp() {
   const [domainDialogOpen, setDomainDialogOpen] = useState(false);
   const [domainDraft, setDomainDraft] = useState('');
   const [domainError, setDomainError] = useState('');
+
+  const [targetDialogOpen, setTargetDialogOpen] = useState(false);
+  const [targetDraft, setTargetDraft] = useState('');
+  const [snippetCopied, setSnippetCopied] = useState(false);
 
   const [rawInput, setRawInput] = useState('');
   const [deduplicate, setDeduplicate] = useState<boolean>(
@@ -147,6 +153,40 @@ export function MerchantApp() {
         : '已恢复自动识别当前部署地址'
     );
   }, [detected.baseUrl, detected.source]);
+
+  const handleOpenTargetDialog = useCallback(() => {
+    setTargetDraft(`${targetSpec.allowedOrigin}${targetSpec.allowedPath}`);
+    setSnippetCopied(false);
+    setTargetDialogOpen(true);
+  }, [targetSpec.allowedOrigin, targetSpec.allowedPath]);
+
+  const parsedTargetDraft = useMemo(
+    () => parseTargetUrlSpec(targetDraft),
+    [targetDraft]
+  );
+
+  const generatedTargetSnippet = useMemo(
+    () =>
+      parsedTargetDraft.ok
+        ? formatTargetConfigSnippet(parsedTargetDraft, targetSpec.displayName)
+        : '',
+    [parsedTargetDraft, targetSpec.displayName]
+  );
+
+  const handleCopyTargetSnippet = useCallback(async () => {
+    if (!generatedTargetSnippet) {
+      toast.error('请先输入合法的新交付网址');
+      return;
+    }
+    const ok = await copyText(generatedTargetSnippet);
+    if (ok) {
+      setSnippetCopied(true);
+      toast.success('已复制 target 配置片段，粘贴到 GitHub 的 public/config.js 提交即可生效');
+      window.setTimeout(() => setSnippetCopied(false), 2000);
+    } else {
+      toast.error('复制失败，请手动复制下方代码');
+    }
+  }, [generatedTargetSnippet]);
 
   const handleFillSample = useCallback(() => {
     setRawInput(config.merchant.sampleInput);
@@ -312,12 +352,22 @@ export function MerchantApp() {
             </span>
           </div>
 
-          <div className="text-neutral-500">
-            允许原站白名单：
-            <code className="font-mono-num font-semibold text-neutral-800">
-              {targetSpec.allowedHost}
-              {targetSpec.allowedPath}
-            </code>
+          <div className="flex flex-wrap items-center gap-2 text-neutral-500">
+            <span>
+              拉起交付白名单：
+              <code id="target-origin-text" className="font-mono-num font-semibold text-neutral-800">
+                {targetSpec.allowedHost}
+                {targetSpec.allowedPath}
+              </code>
+            </span>
+            <button
+              id="open-target-dialog-btn"
+              type="button"
+              onClick={handleOpenTargetDialog}
+              className="h-6 px-2.5 rounded-full bg-neutral-900/7 hover:bg-neutral-900/14 text-[11px] font-semibold text-neutral-800 transition cursor-pointer"
+            >
+              更换拉起网址
+            </button>
           </div>
         </section>
 
@@ -370,7 +420,7 @@ export function MerchantApp() {
                 autoCorrect="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder={`支持原始链接与纯卡密混合粘贴：\nhttps://gg.xia.ink/tv#token=HD6KE2W3RQ\nhttps://gg.xia.ink/tv#token=ABC123\nHD6KE2W3RQ`}
+                placeholder={`支持原始链接与纯卡密混合粘贴：\n${sampleSourceExample}\n${targetSpec.allowedOrigin}${targetSpec.allowedPath}#${targetSpec.tokenParam}=DEMO8866AA\nDEMO8866AA`}
                 className="plain-textarea font-mono-num w-full flex-1 min-h-[220px] rounded-2xl p-3.5 text-[12.5px] leading-relaxed text-neutral-900 placeholder:text-neutral-400 resize-none"
               />
             </div>
@@ -492,7 +542,7 @@ export function MerchantApp() {
                   <div className="text-[13.5px] font-semibold text-neutral-700 mb-1">
                     等待输入原始链接或纯卡密
                   </div>
-                  在左侧粘贴原始链接（如 https://gg.xia.ink/tv#token=HD6KE2W3RQ）或纯卡密，此处将实时生成引流新链接。
+                  在左侧粘贴原始链接（如 {sampleSourceExample}）或纯卡密，此处将实时生成引流新链接。
                 </div>
               ) : outputView === 'text' ? (
                 <textarea
@@ -661,6 +711,113 @@ export function MerchantApp() {
             >
               临时应用
             </GlassButton>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+
+      {/* 安全更换拉起交付网址弹窗（严格锁定 GitHub 仓库权限，杜绝外部恶意篡改） */}
+      <GlassDialog open={targetDialogOpen} onOpenChange={setTargetDialogOpen}>
+        <GlassDialogContent className="w-[min(94vw,490px)]">
+          <GlassDialogTitle className="text-base font-bold text-neutral-900">
+            安全更换拉起交付网址
+          </GlassDialogTitle>
+          <GlassDialogDescription className="text-xs text-neutral-600 leading-relaxed">
+            为防止恶意用户通过链接参数劫持跳转，全站严格锁定白名单配置，仅仓库管理员登录 GitHub 修改{' '}
+            <code className="font-mono-num text-neutral-800">public/config.js</code> 后生效（旧链接也会同步切至新地址）。
+          </GlassDialogDescription>
+
+          <div className="my-4 space-y-3">
+            <div>
+              <label
+                htmlFor="new-target-input"
+                className="block text-xs font-semibold text-neutral-700 mb-1.5"
+              >
+                1. 粘贴新的交付链接或网址（自动提取域名与路径）
+              </label>
+              <GlassInput
+                id="new-target-input"
+                type="url"
+                value={targetDraft}
+                onValueChange={(val: string) => {
+                  setTargetDraft(val);
+                  if (snippetCopied) setSnippetCopied(false);
+                }}
+                placeholder="https://nian.585oc.cn/tv#token=XXX"
+                clearLabel="清除网址"
+                aria-label="新的交付网址"
+                autoComplete="off"
+              />
+            </div>
+
+            {!parsedTargetDraft.ok ? (
+              <p className="m-0 text-xs text-red-600 font-medium">{parsedTargetDraft.reason}</p>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="rounded-xl bg-emerald-500/10 ring-1 ring-emerald-600/20 px-3 py-2 text-[11.5px] text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
+                  <span>
+                    域名：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedOrigin}</strong>
+                  </span>
+                  <span>
+                    路径：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedPath}</strong>
+                  </span>
+                  <span>
+                    参数：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.tokenParam}</strong>
+                  </span>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold text-neutral-700">
+                      2. 复制下方配置并替换 GitHub 中 public/config.js 的 target 段落
+                    </span>
+                  </div>
+                  <pre
+                    id="target-config-snippet"
+                    className="m-0 rounded-xl bg-neutral-900 text-neutral-100 p-3 text-[11px] leading-relaxed font-mono-num overflow-x-auto select-all"
+                  >
+                    {generatedTargetSnippet}
+                  </pre>
+                </div>
+
+                <p className="m-0 text-[11px] leading-relaxed text-neutral-500">
+                  在 GitHub 页面点击 <strong>Commit changes</strong> 后，约 30 秒自动重新构建上线（首页预连接、首屏直出与缓存版本均会自动同步）。
+                </p>
+              </div>
+            )}
+          </div>
+
+          <GlassDialogFooter>
+            <GlassDialogClose>关闭</GlassDialogClose>
+            <GlassButton
+              id="copy-target-snippet-btn"
+              material="tinted"
+              size="md"
+              disabled={!parsedTargetDraft.ok}
+              icon={<CopyIcon />}
+              className="bg-emerald-600 text-white font-semibold"
+              onClick={handleCopyTargetSnippet}
+            >
+              {snippetCopied ? '已复制配置' : '复制配置'}
+            </GlassButton>
+            {config.merchant.githubConfigEditUrl && (
+              <GlassButton
+                id="open-github-config-link"
+                material="tinted"
+                size="md"
+                asChild
+                icon={<ArrowUpRightIcon />}
+                iconPosition="end"
+                className="bg-neutral-900 text-white font-semibold"
+              >
+                <a
+                  href={config.merchant.githubConfigEditUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  去 GitHub 修改
+                </a>
+              </GlassButton>
+            )}
           </GlassDialogFooter>
         </GlassDialogContent>
       </GlassDialog>

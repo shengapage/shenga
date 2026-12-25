@@ -41,6 +41,7 @@ export interface AppConfig {
   merchant: {
     defaultDeduplicate: boolean;
     exportFilenamePrefix: string;
+    githubConfigEditUrl?: string;
     sampleInput: string;
   };
 }
@@ -55,7 +56,7 @@ export function getAppConfig(): AppConfig {
   const raw = (typeof window !== 'undefined' && window.APP_CONFIG) || {};
   return {
     target: {
-      allowedOrigin: 'https://gg.xia.ink',
+      allowedOrigin: 'https://nian.585oc.cn',
       allowedPath: '/tv',
       tokenParam: 'token',
       tokenPattern: '^[A-Za-z0-9_-]{4,64}$',
@@ -101,9 +102,10 @@ export function getAppConfig(): AppConfig {
     merchant: {
       defaultDeduplicate: true,
       exportFilenamePrefix: 'promo-links',
+      githubConfigEditUrl: 'https://github.com/shengapage/shenga/edit/main/public/config.js',
       sampleInput: [
-        'https://gg.xia.ink/tv#token=HD6KE2W3RQ',
-        'https://gg.xia.ink/tv#token=ABC123',
+        'https://nian.585oc.cn/tv#token=DEMO8866AA',
+        'https://nian.585oc.cn/tv#token=ABC123',
         'XK9M4P7Q2L',
         'VIP2026_DEMO01'
       ].join('\n'),

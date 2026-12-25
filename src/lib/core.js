@@ -7,7 +7,7 @@
  */
 
 const DEFAULT_TARGET = {
-  allowedOrigin: 'https://gg.xia.ink',
+  allowedOrigin: 'https://nian.585oc.cn',
   allowedPath: '/tv',
   tokenParam: 'token',
   tokenPattern: '^[A-Za-z0-9_-]{4,64}$',
@@ -189,6 +189,93 @@ export function normalizeBaseUrl(rawInput) {
   pathname = pathname.replace(/\/{2,}/g, '/');
 
   return parsed.origin + pathname;
+}
+
+/**
+ * 解析商家粘贴的新交付拉起链接（仅用于商家端生成 config.js 配置片段，绝不直接写入买家链接参数）
+ * 示例输入：
+ * - https://nian.585oc.cn/tv#token=GNMVFM2MUC
+ * - https://nian.585oc.cn/tv
+ * - nian.585oc.cn/tv
+ */
+export function parseTargetUrlSpec(rawInput) {
+  if (typeof rawInput !== 'string') {
+    return { ok: false, reason: '请输入有效的交付网址' };
+  }
+  const trimmed = rawInput.trim().replace(/[，。；、）】」"'`]+$/, '');
+  if (!trimmed) {
+    return { ok: false, reason: '请输入新的交付网址' };
+  }
+  if (/[\s<>]/.test(trimmed)) {
+    return { ok: false, reason: '网址不能包含空格或非法字符' };
+  }
+
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
+    candidate = 'https://' + candidate;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, reason: '网址格式不正确，请输入如 https://nian.585oc.cn/tv#token=XXX' };
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, reason: '仅允许 https:// 或 http:// 协议网址' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: '网址中不允许包含账号密码凭证' };
+  }
+  if (!parsed.hostname || !parsed.hostname.includes('.')) {
+    return { ok: false, reason: '请输入完整的有效域名（例如 nian.585oc.cn）' };
+  }
+
+  let allowedPath = parsed.pathname || '/';
+  if (!allowedPath.startsWith('/')) {
+    allowedPath = '/' + allowedPath;
+  }
+  if (allowedPath.length > 1 && allowedPath.endsWith('/')) {
+    allowedPath = allowedPath.slice(0, -1);
+  }
+  if (!/^\/[A-Za-z0-9._~/@-]*$/.test(allowedPath)) {
+    return { ok: false, reason: '路径包含不支持的特殊字符' };
+  }
+
+  let tokenParam = 'token';
+  const paramSource = parsed.hash || parsed.search || '';
+  if (paramSource) {
+    const cleaned = paramSource.replace(/^[#/?]+/, '');
+    const firstSeg = cleaned.split('&').find((s) => s.includes('='));
+    if (firstSeg) {
+      const key = firstSeg.slice(0, firstSeg.indexOf('=')).replace(/^[/!?]+/, '').trim();
+      if (/^[A-Za-z0-9_-]{1,32}$/.test(key)) {
+        tokenParam = key;
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    allowedOrigin: parsed.origin,
+    allowedHost: parsed.host,
+    allowedPath,
+    tokenParam
+  };
+}
+
+export function formatTargetConfigSnippet(parsedSpec, displayName = '官方核销服务页') {
+  const safeName = String(displayName || '官方核销服务页').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  return [
+    '    target: {',
+    `      allowedOrigin: '${parsedSpec.allowedOrigin}',`,
+    `      allowedPath: '${parsedSpec.allowedPath}',`,
+    `      tokenParam: '${parsedSpec.tokenParam}',`,
+    "      tokenPattern: '^[A-Za-z0-9_-]{4,64}$',",
+    `      displayName: '${safeName}'`,
+    '    },'
+  ].join('\n');
 }
 
 export function detectBaseUrl(locationObj, config) {
