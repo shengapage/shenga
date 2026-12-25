@@ -278,6 +278,170 @@ export function formatTargetConfigSnippet(parsedSpec, displayName = '官方核�
   ].join('\n');
 }
 
+export function patchConfigJsTarget(originalContent, parsedSpec) {
+  if (typeof originalContent !== 'string' || !parsedSpec || !parsedSpec.ok) {
+    return null;
+  }
+  const targetBlockRe = /(target\s*:\s*\{[\s\S]*?\})/;
+  if (!targetBlockRe.test(originalContent)) {
+    return null;
+  }
+
+  let updated = originalContent.replace(targetBlockRe, (block) => {
+    let next = block;
+    next = next.replace(
+      /(allowedOrigin\s*:\s*)(['"])[^'"]*\2/,
+      `$1'${parsedSpec.allowedOrigin}'`
+    );
+    next = next.replace(
+      /(allowedPath\s*:\s*)(['"])[^'"]*\2/,
+      `$1'${parsedSpec.allowedPath}'`
+    );
+    next = next.replace(
+      /(tokenParam\s*:\s*)(['"])[^'"]*\2/,
+      `$1'${parsedSpec.tokenParam}'`
+    );
+    return next;
+  });
+
+  const demoPrefix = `${parsedSpec.allowedOrigin}${parsedSpec.allowedPath}#${parsedSpec.tokenParam}=`;
+  updated = updated.replace(
+    /https?:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._~/@-]*)?#[A-Za-z0-9_-]+=(DEMO8866AA|ABC123)/g,
+    `${demoPrefix}$1`
+  );
+
+  if (
+    !updated.includes(`allowedOrigin: '${parsedSpec.allowedOrigin}'`) ||
+    !updated.includes(`allowedPath: '${parsedSpec.allowedPath}'`) ||
+    !updated.includes(`tokenParam: '${parsedSpec.tokenParam}'`)
+  ) {
+    return null;
+  }
+
+  return updated;
+}
+
+function encodeUtf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function decodeBase64ToUtf8(b64) {
+  const binary = atob(String(b64 || '').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * 方案 B：使用商家本人的最小权限 GitHub 细粒度令牌直接提交更新 public/config.js
+ * - 令牌仅在本次内存请求中使用，绝不写入任何浏览器存储或日志
+ * - 仅修改 target 配置段，提交后自动触发 GitHub Actions 约 30 秒重新构建部署
+ */
+export async function commitTargetToGitHub({
+  owner,
+  repo,
+  branch = 'main',
+  configPath = 'public/config.js',
+  token,
+  targetSpec
+}) {
+  const cleanToken = typeof token === 'string' ? token.trim() : '';
+  if (!cleanToken) {
+    return { ok: false, error: '请输入 GitHub 最小权限令牌' };
+  }
+  if (!targetSpec || !targetSpec.ok) {
+    return { ok: false, error: (targetSpec && targetSpec.reason) || '交付网址格式无效' };
+  }
+
+  const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${configPath}`;
+  const headers = {
+    Authorization: `Bearer ${cleanToken}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  let getRes;
+  try {
+    getRes = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`, { headers });
+  } catch {
+    return { ok: false, error: '无法连接 GitHub API，请检查网络连接后重试' };
+  }
+
+  if (getRes.status === 401) {
+    return { ok: false, error: '令牌无效或已过期，请检查是否复制完整' };
+  }
+  if (getRes.status === 403) {
+    return { ok: false, error: '令牌权限不足（需包含该仓库 Contents 读写权限）' };
+  }
+  if (!getRes.ok) {
+    return { ok: false, error: `读取线上配置失败（HTTP ${getRes.status}）` };
+  }
+
+  const fileData = await getRes.json();
+  const originalText = decodeBase64ToUtf8(fileData.content);
+  const updatedText = patchConfigJsTarget(originalText, targetSpec);
+
+  if (!updatedText) {
+    return { ok: false, error: '未能匹配 public/config.js 中的 target 配置段' };
+  }
+
+  if (updatedText === originalText) {
+    return {
+      ok: true,
+      unchanged: true,
+      message: '线上配置已是该拉起网址，无需重复提交'
+    };
+  }
+
+  let putRes;
+  try {
+    putRes = await fetch(endpoint, {
+      method: 'PUT',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: `chore: update delivery target to ${targetSpec.allowedHost}${targetSpec.allowedPath}`,
+        content: encodeUtf8ToBase64(updatedText),
+        sha: fileData.sha,
+        branch
+      })
+    });
+  } catch {
+    return { ok: false, error: '提交到 GitHub 时网络中断，请稍后重试' };
+  }
+
+  if (putRes.status === 401) {
+    return { ok: false, error: '令牌认证失败，请核对令牌内容' };
+  }
+  if (putRes.status === 403) {
+    return { ok: false, error: '令牌没有写入权限，请确认已开启 Contents: Read and write' };
+  }
+  if (putRes.status === 409) {
+    return { ok: false, error: '仓库刚有新提交导致版本冲突，请再点一次「直接保存」即可' };
+  }
+  if (!putRes.ok) {
+    return { ok: false, error: `提交更新失败（HTTP ${putRes.status}）` };
+  }
+
+  const putData = await putRes.json();
+  const commitSha = (putData && putData.commit && putData.commit.sha ? putData.commit.sha : '').slice(0, 7);
+  return {
+    ok: true,
+    unchanged: false,
+    commitSha,
+    message: `已直接提交更新（${commitSha || 'OK'}），约 30 秒后全站自动构建生效`
+  };
+}
+
 export function detectBaseUrl(locationObj, config) {
   const configured =
     config && config.site && typeof config.site.baseUrl === 'string'

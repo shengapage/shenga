@@ -183,6 +183,24 @@ test('拉起交付网址解析器与安全拦截校验', () => {
   assert.ok(snippet.includes("allowedPath: '/tv'"));
   assert.ok(!snippet.includes('DEMO8866AA'));
 
+  // 验证直接补丁改写 public/config.js（方案 B 核心替换逻辑）
+  const rawConfigText = fs.readFileSync(path.join(rootDir, 'public/config.js'), 'utf8');
+  const patched = bridge.patchConfigJsTarget(rawConfigText, bare);
+  assert.ok(patched && patched.includes("allowedOrigin: 'https://new.vendor.cn'"));
+  assert.ok(patched && patched.includes("allowedPath: '/redeem'"));
+  assert.ok(patched && patched.includes("tokenParam: 'code'"));
+  assert.ok(patched && patched.includes('https://new.vendor.cn/redeem#code=DEMO8866AA'));
+  // 确保不会误改微信号等其他配置
+  assert.ok(patched && patched.includes("wechatId: 'SHENGA009'"));
+  // 确保不会把令牌或敏感内容带进配置
+  assert.ok(patched && !patched.includes('XYZ999'));
+  // 确保改写后的 config.js 依然是合法可执行的 JS
+  const sandbox = { window: {} };
+  vm.runInNewContext(patched, sandbox);
+  assert.equal(sandbox.window.APP_CONFIG.target.allowedOrigin, 'https://new.vendor.cn');
+  assert.equal(sandbox.window.APP_CONFIG.target.allowedPath, '/redeem');
+  assert.equal(sandbox.window.APP_CONFIG.target.tokenParam, 'code');
+
   for (const bad of [
     '',
     'javascript:alert(1)',

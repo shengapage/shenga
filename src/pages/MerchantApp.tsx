@@ -32,10 +32,10 @@ import {
 import { getAppConfig } from '@/lib/config';
 import {
   buildPromoUrl,
+  commitTargetToGitHub,
   copyText,
   detectBaseUrl,
   downloadTxt,
-  formatTargetConfigSnippet,
   getTargetSpec,
   normalizeBaseUrl,
   parseBatchInput,
@@ -54,7 +54,27 @@ type DomainTab = 'target' | 'base';
  * 5. Fill the screen：桌面端全屏双栏内部滚动，手机端自然单列适配
  */
 export function MerchantApp() {
-  const config = useMemo(() => getAppConfig(), []);
+  const baseConfig = useMemo(() => getAppConfig(), []);
+  const [savedTargetOverride, setSavedTargetOverride] = useState<{
+    allowedOrigin: string;
+    allowedPath: string;
+    tokenParam: string;
+  } | null>(null);
+
+  const config = useMemo(
+    () =>
+      savedTargetOverride
+        ? {
+            ...baseConfig,
+            target: {
+              ...baseConfig.target,
+              ...savedTargetOverride
+            }
+          }
+        : baseConfig,
+    [baseConfig, savedTargetOverride]
+  );
+
   const targetSpec = useMemo(() => getTargetSpec(config), [config]);
   const detected = useMemo(() => detectBaseUrl(window.location, config), [config]);
 
@@ -64,7 +84,13 @@ export function MerchantApp() {
   const [domainDraft, setDomainDraft] = useState('');
   const [domainError, setDomainError] = useState('');
   const [targetDraft, setTargetDraft] = useState('');
-  const [snippetCopied, setSnippetCopied] = useState(false);
+  const [githubToken, setGithubToken] = useState('');
+  const [showToken, setShowToken] = useState(false);
+  const [targetSaving, setTargetSaving] = useState(false);
+  const [targetFeedback, setTargetFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const [rawInput, setRawInput] = useState('');
   const [deduplicate, setDeduplicate] = useState<boolean>(
@@ -117,7 +143,8 @@ export function MerchantApp() {
     setDomainDraft(overrideBaseUrl || (detected.isLocalFile ? '' : detected.baseUrl));
     setDomainError('');
     setTargetDraft(`${targetSpec.allowedOrigin}${targetSpec.allowedPath}`);
-    setSnippetCopied(false);
+    setTargetFeedback(null);
+    setShowToken(false);
     setDomainTab('target');
     setDomainDialogOpen(true);
   }, [
@@ -168,28 +195,51 @@ export function MerchantApp() {
     [targetDraft]
   );
 
-  const generatedTargetSnippet = useMemo(
-    () =>
-      parsedTargetDraft.ok
-        ? formatTargetConfigSnippet(parsedTargetDraft, targetSpec.displayName)
-        : '',
-    [parsedTargetDraft, targetSpec.displayName]
-  );
-
-  const handleCopyTargetSnippet = useCallback(async () => {
-    if (!generatedTargetSnippet) {
-      toast.error('请先输入合法的新交付网址');
+  const handleSaveTargetDirect = useCallback(async () => {
+    if (!parsedTargetDraft.ok) {
+      setTargetFeedback({ type: 'error', text: parsedTargetDraft.reason });
       return;
     }
-    const ok = await copyText(generatedTargetSnippet);
-    if (ok) {
-      setSnippetCopied(true);
-      toast.success('已复制 target 配置片段，粘贴到 GitHub 的 public/config.js 提交即可生效');
-      window.setTimeout(() => setSnippetCopied(false), 2000);
-    } else {
-      toast.error('复制失败，请手动复制下方代码');
+    if (!githubToken.trim()) {
+      setTargetFeedback({ type: 'error', text: '请粘贴你的 GitHub 仓库令牌' });
+      return;
     }
-  }, [generatedTargetSnippet]);
+    const repoInfo = config.merchant.githubRepo || {
+      owner: 'shengapage',
+      repo: 'shenga',
+      branch: 'main',
+      configPath: 'public/config.js'
+    };
+
+    setTargetSaving(true);
+    setTargetFeedback(null);
+    try {
+      const res = await commitTargetToGitHub({
+        owner: repoInfo.owner,
+        repo: repoInfo.repo,
+        branch: repoInfo.branch,
+        configPath: repoInfo.configPath,
+        token: githubToken,
+        targetSpec: parsedTargetDraft
+      });
+      if (!res.ok) {
+        setTargetFeedback({ type: 'error', text: res.error || '提交失败，请重试' });
+        toast.error(res.error || '提交失败');
+        return;
+      }
+      setSavedTargetOverride({
+        allowedOrigin: parsedTargetDraft.allowedOrigin,
+        allowedPath: parsedTargetDraft.allowedPath,
+        tokenParam: parsedTargetDraft.tokenParam
+      });
+      setGithubToken('');
+      setShowToken(false);
+      setTargetFeedback({ type: 'success', text: res.message || '已提交更新' });
+      toast.success(res.message || '已提交更新，约 30 秒自动生效');
+    } finally {
+      setTargetSaving(false);
+    }
+  }, [config.merchant.githubRepo, githubToken, parsedTargetDraft]);
 
   const handleFillSample = useCallback(() => {
     setRawInput(config.merchant.sampleInput);
@@ -648,15 +698,15 @@ export function MerchantApp() {
         </footer>
       </main>
 
-      {/* 统一域名与拉起网址设置弹窗（合并「拉起交付网址」与「买家端域名」，消除重复入口） */}
+      {/* 统一域名与拉起网址设置弹窗（方案 B：粘贴新网址 + 最小权限 GitHub 令牌直接保存并自动部署） */}
       <GlassDialog open={domainDialogOpen} onOpenChange={setDomainDialogOpen}>
-        <GlassDialogContent className="w-[min(94vw,490px)]">
+        <GlassDialogContent className="w-[min(94vw,470px)]">
           <GlassDialogTitle className="text-base font-bold text-neutral-900">
             域名与拉起网址设置
           </GlassDialogTitle>
           <GlassDialogDescription className="text-xs text-neutral-600 leading-relaxed">
             {domainTab === 'target'
-              ? '为防止恶意用户篡改跳转，拉起交付网址严格锁定在仓库白名单（public/config.js），仅管理员登录 GitHub 提交后生效。'
+              ? '粘贴新交付网址与你的仓库最小权限令牌，点保存即可直接更新全站配置（仅持有令牌者可改，防外人恶意篡改）。'
               : '默认使用 config.js 中配置的买家端域名，此处仅用于本次页面临时切换生成域名，刷新即恢复。'}
           </GlassDialogDescription>
 
@@ -704,7 +754,7 @@ export function MerchantApp() {
                     htmlFor="new-target-input"
                     className="block text-xs font-semibold text-neutral-700 mb-1.5"
                   >
-                    1. 粘贴新的交付链接或网址（自动提取域名与路径）
+                    1. 新交付链接或网址（自动提取域名与路径）
                   </label>
                   <GlassInput
                     id="new-target-input"
@@ -712,7 +762,7 @@ export function MerchantApp() {
                     value={targetDraft}
                     onValueChange={(val: string) => {
                       setTargetDraft(val);
-                      if (snippetCopied) setSnippetCopied(false);
+                      if (targetFeedback) setTargetFeedback(null);
                     }}
                     placeholder="https://nian.585oc.cn/tv#token=XXX"
                     clearLabel="清除网址"
@@ -724,70 +774,97 @@ export function MerchantApp() {
                 {!parsedTargetDraft.ok ? (
                   <p className="m-0 text-xs text-red-600 font-medium">{parsedTargetDraft.reason}</p>
                 ) : (
-                  <div className="space-y-2.5">
-                    <div className="rounded-xl bg-emerald-500/10 ring-1 ring-emerald-600/20 px-3 py-2 text-[11.5px] text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
-                      <span>
-                        域名：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedOrigin}</strong>
-                      </span>
-                      <span>
-                        路径：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedPath}</strong>
-                      </span>
-                      <span>
-                        参数：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.tokenParam}</strong>
-                      </span>
-                    </div>
-
-                    <div>
-                      <span className="block text-xs font-semibold text-neutral-700 mb-1">
-                        2. 复制下方配置并替换 GitHub 中 public/config.js 的 target 段落
-                      </span>
-                      <pre
-                        id="target-config-snippet"
-                        className="m-0 rounded-xl bg-neutral-900 text-neutral-100 p-3 text-[11px] leading-relaxed font-mono-num overflow-x-auto select-all"
-                      >
-                        {generatedTargetSnippet}
-                      </pre>
-                    </div>
-
-                    <p className="m-0 text-[11px] leading-relaxed text-neutral-500">
-                      在 GitHub 页面点击 <strong>Commit changes</strong> 后约 30 秒自动重新构建上线（旧链接也会同步切换）。
-                    </p>
+                  <div className="rounded-xl bg-emerald-500/10 ring-1 ring-emerald-600/20 px-3 py-2 text-[11.5px] text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
+                    <span>
+                      域名：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedOrigin}</strong>
+                    </span>
+                    <span>
+                      路径：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedPath}</strong>
+                    </span>
+                    <span>
+                      参数：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.tokenParam}</strong>
+                    </span>
                   </div>
                 )}
+
+                <div>
+                  <label
+                    htmlFor="github-token-input"
+                    className="block text-xs font-semibold text-neutral-700 mb-1.5"
+                  >
+                    2. GitHub 仓库令牌（仅本次提交使用，绝不保存）
+                  </label>
+                  <div className="flex items-center gap-1.5 rounded-2xl bg-white/90 ring-1 ring-black/10 px-3 h-10 focus-within:ring-2 focus-within:ring-emerald-600/35">
+                    <input
+                      id="github-token-input"
+                      type={showToken ? 'text' : 'password'}
+                      value={githubToken}
+                      onChange={(e) => {
+                        setGithubToken(e.target.value);
+                        if (targetFeedback) setTargetFeedback(null);
+                      }}
+                      placeholder="粘贴 github_pat_... 令牌"
+                      autoComplete="off"
+                      spellCheck={false}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleSaveTargetDirect();
+                        }
+                      }}
+                      className="min-w-0 flex-1 bg-transparent border-0 outline-none font-mono-num text-xs text-neutral-900 placeholder:text-neutral-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowToken((v) => !v)}
+                      className="shrink-0 px-2 py-1 rounded-lg text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-black/5 transition cursor-pointer"
+                    >
+                      {showToken ? '隐藏' : '显示'}
+                    </button>
+                  </div>
+                </div>
+
+                {targetFeedback && (
+                  <div
+                    id="target-save-feedback"
+                    role="status"
+                    className={`rounded-xl px-3 py-2 text-xs font-medium leading-relaxed ${
+                      targetFeedback.type === 'success'
+                        ? 'bg-emerald-500/12 text-emerald-800 ring-1 ring-emerald-600/20'
+                        : 'bg-red-500/10 text-red-700 ring-1 ring-red-600/20'
+                    }`}
+                  >
+                    {targetFeedback.text}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500">
+                  <span>保存后约 30 秒自动重新构建上线（旧链接同步生效）</span>
+                  {config.merchant.githubConfigEditUrl && (
+                    <a
+                      href={config.merchant.githubConfigEditUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 text-neutral-600 hover:text-neutral-900 underline underline-offset-2"
+                    >
+                      手动编辑 ↗
+                    </a>
+                  )}
+                </div>
               </div>
 
               <GlassDialogFooter>
                 <GlassDialogClose>关闭</GlassDialogClose>
                 <GlassButton
-                  id="copy-target-snippet-btn"
+                  id="save-target-btn"
                   material="tinted"
                   size="md"
-                  disabled={!parsedTargetDraft.ok}
-                  icon={<CopyIcon />}
+                  disabled={!parsedTargetDraft.ok || !githubToken.trim() || targetSaving}
                   className="bg-emerald-600 text-white font-semibold"
-                  onClick={handleCopyTargetSnippet}
+                  onClick={handleSaveTargetDirect}
                 >
-                  {snippetCopied ? '已复制配置' : '复制配置'}
+                  {targetSaving ? '保存提交中…' : '直接保存并部署'}
                 </GlassButton>
-                {config.merchant.githubConfigEditUrl && (
-                  <GlassButton
-                    id="open-github-config-link"
-                    material="tinted"
-                    size="md"
-                    asChild
-                    icon={<ArrowUpRightIcon />}
-                    iconPosition="end"
-                    className="bg-neutral-900 text-white font-semibold"
-                  >
-                    <a
-                      href={config.merchant.githubConfigEditUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      去 GitHub 修改
-                    </a>
-                  </GlassButton>
-                )}
               </GlassDialogFooter>
             </>
           ) : (

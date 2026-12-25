@@ -42,6 +42,12 @@ export interface AppConfig {
     defaultDeduplicate: boolean;
     exportFilenamePrefix: string;
     githubConfigEditUrl?: string;
+    githubRepo?: {
+      owner: string;
+      repo: string;
+      branch: string;
+      configPath: string;
+    };
     sampleInput: string;
   };
 }
@@ -103,6 +109,12 @@ export function getAppConfig(): AppConfig {
       defaultDeduplicate: true,
       exportFilenamePrefix: 'promo-links',
       githubConfigEditUrl: 'https://github.com/shengapage/shenga/edit/main/public/config.js',
+      githubRepo: {
+        owner: 'shengapage',
+        repo: 'shenga',
+        branch: 'main',
+        configPath: 'public/config.js'
+      },
       sampleInput: [
         'https://nian.585oc.cn/tv#token=DEMO8866AA',
         'https://nian.585oc.cn/tv#token=ABC123',
