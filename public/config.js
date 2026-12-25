@@ -14,10 +14,10 @@
      * 1. 目标原网站配置（严格安全白名单）
      * ------------------------------------------------------------------------
      * 仅允许提取、加载并跳转至此处指定的原网站，拦截一切未知域名与非法参数。
-     * 示例原链接：https://nian.585oc.cn/tv#token=DEMO8866AA
+     * 示例原链接：https://shenga.uk/tv#token=DEMO8866AA
      */
     target: {
-      allowedOrigin: 'https://nian.585oc.cn',
+      allowedOrigin: 'https://shenga.uk',
       allowedPath: '/tv',
       tokenParam: 'token',
       tokenPattern: '^[A-Za-z0-9_-]{4,64}$',
@@ -100,8 +100,8 @@
         configPath: 'public/config.js'
       },
       sampleInput: [
-        'https://nian.585oc.cn/tv#token=DEMO8866AA',
-        'https://nian.585oc.cn/tv#token=ABC123',
+        'https://shenga.uk/tv#token=DEMO8866AA',
+        'https://shenga.uk/tv#token=ABC123',
         'XK9M4P7Q2L',
         'VIP2026_DEMO01'
       ].join('\n')
