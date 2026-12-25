@@ -32,6 +32,7 @@ import {
 import { getAppConfig } from '@/lib/config';
 import {
   buildPromoUrl,
+  commitBaseUrlToGitHub,
   commitTargetToGitHub,
   copyText,
   detectBaseUrl,
@@ -60,20 +61,36 @@ export function MerchantApp() {
     allowedPath: string;
     tokenParam: string;
   } | null>(null);
+  const [savedBaseUrlOverride, setSavedBaseUrlOverride] = useState<string>('');
 
-  const config = useMemo(
-    () =>
-      savedTargetOverride
-        ? {
-            ...baseConfig,
-            target: {
-              ...baseConfig.target,
-              ...savedTargetOverride
-            }
-          }
-        : baseConfig,
-    [baseConfig, savedTargetOverride]
-  );
+  const config = useMemo(() => {
+    if (!savedTargetOverride && !savedBaseUrlOverride) {
+      return baseConfig;
+    }
+    const nextTarget = savedTargetOverride
+      ? { ...baseConfig.target, ...savedTargetOverride }
+      : baseConfig.target;
+    const nextSite = savedBaseUrlOverride
+      ? { ...baseConfig.site, baseUrl: savedBaseUrlOverride }
+      : baseConfig.site;
+    const nextSample = savedTargetOverride
+      ? [
+          `${nextTarget.allowedOrigin}${nextTarget.allowedPath}#${nextTarget.tokenParam}=DEMO8866AA`,
+          `${nextTarget.allowedOrigin}${nextTarget.allowedPath}#${nextTarget.tokenParam}=ABC123`,
+          'XK9M4P7Q2L',
+          'VIP2026_DEMO01'
+        ].join('\n')
+      : baseConfig.merchant.sampleInput;
+    return {
+      ...baseConfig,
+      target: nextTarget,
+      site: nextSite,
+      merchant: {
+        ...baseConfig.merchant,
+        sampleInput: nextSample
+      }
+    };
+  }, [baseConfig, savedBaseUrlOverride, savedTargetOverride]);
 
   const targetSpec = useMemo(() => getTargetSpec(config), [config]);
   const detected = useMemo(() => detectBaseUrl(window.location, config), [config]);
@@ -88,6 +105,11 @@ export function MerchantApp() {
   const [showToken, setShowToken] = useState(false);
   const [targetSaving, setTargetSaving] = useState(false);
   const [targetFeedback, setTargetFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [domainSaving, setDomainSaving] = useState(false);
+  const [domainFeedback, setDomainFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
@@ -142,6 +164,7 @@ export function MerchantApp() {
   const handleOpenDomainDialog = useCallback(() => {
     setDomainDraft(overrideBaseUrl || (detected.isLocalFile ? '' : detected.baseUrl));
     setDomainError('');
+    setDomainFeedback(null);
     setTargetDraft(`${targetSpec.allowedOrigin}${targetSpec.allowedPath}`);
     setTargetFeedback(null);
     setShowToken(false);
@@ -189,6 +212,51 @@ export function MerchantApp() {
         : '已恢复自动识别当前部署地址'
     );
   }, [detected.baseUrl, detected.source]);
+
+  const handleSaveBaseUrlDirect = useCallback(async () => {
+    const normalized = normalizeBaseUrl(domainDraft);
+    if (!normalized) {
+      setDomainError('域名格式无效，请输入如 https://shenga.uk/ 或 https://name.github.io/repo/');
+      return;
+    }
+    if (!githubToken.trim()) {
+      setDomainFeedback({ type: 'error', text: '永久保存请粘贴 GitHub 仓库令牌；如仅临时测试请点「临时应用」' });
+      return;
+    }
+    const repoInfo = config.merchant.githubRepo || {
+      owner: 'shengapage',
+      repo: 'shenga',
+      branch: 'main',
+      configPath: 'public/config.js'
+    };
+
+    setDomainSaving(true);
+    setDomainError('');
+    setDomainFeedback(null);
+    try {
+      const res = await commitBaseUrlToGitHub({
+        owner: repoInfo.owner,
+        repo: repoInfo.repo,
+        branch: repoInfo.branch,
+        configPath: repoInfo.configPath,
+        token: githubToken,
+        baseUrl: normalized
+      });
+      if (!res.ok) {
+        setDomainFeedback({ type: 'error', text: res.error || '提交失败，请重试' });
+        toast.error(res.error || '提交失败');
+        return;
+      }
+      setSavedBaseUrlOverride(normalized);
+      setOverrideBaseUrl('');
+      setGithubToken('');
+      setShowToken(false);
+      setDomainFeedback({ type: 'success', text: res.message || '已永久保存买家端域名' });
+      toast.success(res.message || '已永久保存买家端域名，约 30 秒自动生效');
+    } finally {
+      setDomainSaving(false);
+    }
+  }, [config.merchant.githubRepo, domainDraft, githubToken]);
 
   const parsedTargetDraft = useMemo(
     () => parseTargetUrlSpec(targetDraft),
@@ -604,7 +672,7 @@ export function MerchantApp() {
                 >
                   {batchResult.items.map((item) => {
                     const previewUrl =
-                      buildPromoUrl(detected.baseUrl, item.token, config) || item.generatedUrl;
+                      buildPromoUrl(activeBaseUrl, item.token, config) || item.generatedUrl;
                     const isRowCopied = copiedRowIndex === item.index;
                     return (
                       <div
@@ -869,57 +937,118 @@ export function MerchantApp() {
             </>
           ) : (
             <>
-              <div className="my-4 space-y-2">
-                <label
-                  htmlFor="custom-domain-input"
-                  className="block text-xs font-semibold text-neutral-700"
-                >
-                  临时买家端基准域名（用于生成新链接前缀）
-                </label>
-                <GlassInput
-                  id="custom-domain-input"
-                  type="url"
-                  value={domainDraft}
-                  onValueChange={(val: string) => {
-                    setDomainDraft(val);
-                    if (domainError) setDomainError('');
-                  }}
-                  placeholder="https://shenga.uk/"
-                  clearLabel="清除域名"
-                  aria-label="临时买家端域名"
-                  autoComplete="off"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleApplyDomain();
-                    }
-                  }}
-                />
-                {domainError && (
-                  <p className="m-0 text-xs text-red-600 font-medium">{domainError}</p>
+              <div className="my-4 space-y-3">
+                <div>
+                  <label
+                    htmlFor="custom-domain-input"
+                    className="block text-xs font-semibold text-neutral-700 mb-1.5"
+                  >
+                    1. 买家端基准域名（生成的新链接将使用此前缀）
+                  </label>
+                  <GlassInput
+                    id="custom-domain-input"
+                    type="url"
+                    value={domainDraft}
+                    onValueChange={(val: string) => {
+                      setDomainDraft(val);
+                      if (domainError) setDomainError('');
+                      if (domainFeedback) setDomainFeedback(null);
+                    }}
+                    placeholder="https://shenga.uk/"
+                    clearLabel="清除域名"
+                    aria-label="买家端基准域名"
+                    autoComplete="off"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (githubToken.trim()) void handleSaveBaseUrlDirect();
+                        else handleApplyDomain();
+                      }
+                    }}
+                  />
+                  {domainError && (
+                    <p className="m-0 mt-1.5 text-xs text-red-600 font-medium">{domainError}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="domain-github-token-input"
+                    className="block text-xs font-semibold text-neutral-700 mb-1.5"
+                  >
+                    2. GitHub 仓库令牌（仅「永久保存」需要，临时测试可留空）
+                  </label>
+                  <div className="flex items-center gap-1.5 rounded-2xl bg-white/90 ring-1 ring-black/10 px-3 h-10 focus-within:ring-2 focus-within:ring-emerald-600/35">
+                    <input
+                      id="domain-github-token-input"
+                      type={showToken ? 'text' : 'password'}
+                      value={githubToken}
+                      onChange={(e) => {
+                        setGithubToken(e.target.value);
+                        if (domainFeedback) setDomainFeedback(null);
+                      }}
+                      placeholder="粘贴 github_pat_... 令牌（可选）"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="min-w-0 flex-1 bg-transparent border-0 outline-none font-mono-num text-xs text-neutral-900 placeholder:text-neutral-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowToken((v) => !v)}
+                      className="shrink-0 px-2 py-1 rounded-lg text-[11px] font-medium text-neutral-500 hover:text-neutral-900 hover:bg-black/5 transition cursor-pointer"
+                    >
+                      {showToken ? '隐藏' : '显示'}
+                    </button>
+                  </div>
+                </div>
+
+                {domainFeedback && (
+                  <div
+                    id="domain-save-feedback"
+                    role="status"
+                    className={`rounded-xl px-3 py-2 text-xs font-medium leading-relaxed ${
+                      domainFeedback.type === 'success'
+                        ? 'bg-emerald-500/12 text-emerald-800 ring-1 ring-emerald-600/20'
+                        : 'bg-red-500/10 text-red-700 ring-1 ring-red-600/20'
+                    }`}
+                  >
+                    {domainFeedback.text}
+                  </div>
+                )}
+
+                {overrideBaseUrl && (
+                  <div className="flex items-center justify-between text-[11px] text-neutral-500">
+                    <span>当前为临时预览域名（刷新页面自动还原）</span>
+                    <button
+                      id="reset-domain-btn"
+                      type="button"
+                      onClick={handleResetDomain}
+                      className="text-neutral-700 hover:text-neutral-950 underline underline-offset-2 cursor-pointer"
+                    >
+                      恢复默认域名
+                    </button>
+                  </div>
                 )}
               </div>
 
               <GlassDialogFooter>
-                {overrideBaseUrl ? (
-                  <GlassButton
-                    id="reset-domain-btn"
-                    size="md"
-                    onClick={handleResetDomain}
-                  >
-                    恢复默认域名
-                  </GlassButton>
-                ) : (
-                  <GlassDialogClose>取消</GlassDialogClose>
-                )}
                 <GlassButton
                   id="apply-domain-btn"
-                  material="tinted"
                   size="md"
-                  className="bg-neutral-900 text-white font-semibold"
+                  disabled={domainSaving}
                   onClick={handleApplyDomain}
                 >
                   临时应用
+                </GlassButton>
+                <GlassButton
+                  id="save-domain-btn"
+                  material="tinted"
+                  size="md"
+                  disabled={!domainDraft.trim() || !githubToken.trim() || domainSaving}
+                  className="bg-emerald-600 text-white font-semibold"
+                  onClick={handleSaveBaseUrlDirect}
+                >
+                  {domainSaving ? '保存提交中…' : '永久保存并部署'}
                 </GlassButton>
               </GlassDialogFooter>
             </>

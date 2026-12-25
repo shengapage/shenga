@@ -442,6 +442,129 @@ export async function commitTargetToGitHub({
   };
 }
 
+export function patchConfigJsBaseUrl(originalContent, normalizedBaseUrl) {
+  if (typeof originalContent !== 'string' || typeof normalizedBaseUrl !== 'string') {
+    return null;
+  }
+  const normalized = normalizeBaseUrl(normalizedBaseUrl);
+  if (!normalized) {
+    return null;
+  }
+  const siteBlockRe = /(site\s*:\s*\{[\s\S]*?baseUrl\s*:\s*)(['"])[^'"]*\2/;
+  if (!siteBlockRe.test(originalContent)) {
+    return null;
+  }
+  const updated = originalContent.replace(siteBlockRe, `$1'${normalized}'`);
+  if (!updated.includes(`baseUrl: '${normalized}'`)) {
+    return null;
+  }
+  return updated;
+}
+
+/**
+ * 方案 B：使用同一最小权限 GitHub 令牌永久更新 public/config.js 中的 site.baseUrl（买家端生成域名）
+ */
+export async function commitBaseUrlToGitHub({
+  owner,
+  repo,
+  branch = 'main',
+  configPath = 'public/config.js',
+  token,
+  baseUrl
+}) {
+  const cleanToken = typeof token === 'string' ? token.trim() : '';
+  if (!cleanToken) {
+    return { ok: false, error: '请输入 GitHub 最小权限令牌' };
+  }
+  const normalized = normalizeBaseUrl(baseUrl);
+  if (!normalized) {
+    return { ok: false, error: '买家端域名格式无效，请输入如 https://shenga.uk/' };
+  }
+
+  const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${configPath}`;
+  const headers = {
+    Authorization: `Bearer ${cleanToken}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  let getRes;
+  try {
+    getRes = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`, { headers });
+  } catch {
+    return { ok: false, error: '无法连接 GitHub API，请检查网络连接后重试' };
+  }
+
+  if (getRes.status === 401) {
+    return { ok: false, error: '令牌无效或已过期，请检查是否复制完整' };
+  }
+  if (getRes.status === 403) {
+    return { ok: false, error: '令牌权限不足（需包含该仓库 Contents 读写权限）' };
+  }
+  if (!getRes.ok) {
+    return { ok: false, error: `读取线上配置失败（HTTP ${getRes.status}）` };
+  }
+
+  const fileData = await getRes.json();
+  const originalText = decodeBase64ToUtf8(fileData.content);
+  const updatedText = patchConfigJsBaseUrl(originalText, normalized);
+
+  if (!updatedText) {
+    return { ok: false, error: '未能匹配 public/config.js 中的 site.baseUrl 配置' };
+  }
+
+  if (updatedText === originalText) {
+    return {
+      ok: true,
+      unchanged: true,
+      baseUrl: normalized,
+      message: '线上配置已是该买家端域名，无需重复提交'
+    };
+  }
+
+  let putRes;
+  try {
+    putRes = await fetch(endpoint, {
+      method: 'PUT',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: `chore: update buyer baseUrl to ${normalized}`,
+        content: encodeUtf8ToBase64(updatedText),
+        sha: fileData.sha,
+        branch
+      })
+    });
+  } catch {
+    return { ok: false, error: '提交到 GitHub 时网络中断，请稍后重试' };
+  }
+
+  if (putRes.status === 401) {
+    return { ok: false, error: '令牌认证失败，请核对令牌内容' };
+  }
+  if (putRes.status === 403) {
+    return { ok: false, error: '令牌没有写入权限，请确认已开启 Contents: Read and write' };
+  }
+  if (putRes.status === 409) {
+    return { ok: false, error: '仓库刚有新提交导致版本冲突，请再点一次保存重试' };
+  }
+  if (!putRes.ok) {
+    return { ok: false, error: `提交更新失败（HTTP ${putRes.status}）` };
+  }
+
+  const putData = await putRes.json();
+  const commitSha = (putData && putData.commit && putData.commit.sha ? putData.commit.sha : '').slice(0, 7);
+  return {
+    ok: true,
+    unchanged: false,
+    baseUrl: normalized,
+    commitSha,
+    message: `已永久保存买家端域名（${commitSha || 'OK'}），约 30 秒后全站构建生效`
+  };
+}
+
 export function detectBaseUrl(locationObj, config) {
   const configured =
     config && config.site && typeof config.site.baseUrl === 'string'

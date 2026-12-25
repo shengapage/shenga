@@ -201,6 +201,15 @@ test('拉起交付网址解析器与安全拦截校验', () => {
   assert.equal(sandbox.window.APP_CONFIG.target.allowedPath, '/redeem');
   assert.equal(sandbox.window.APP_CONFIG.target.tokenParam, 'code');
 
+  // 验证直接补丁改写 site.baseUrl（买家端生成域名永久保存）
+  const patchedBase = bridge.patchConfigJsBaseUrl(rawConfigText, 'vip.newdomain.uk');
+  assert.ok(patchedBase && patchedBase.includes("baseUrl: 'https://vip.newdomain.uk/'"));
+  assert.ok(patchedBase && patchedBase.includes("allowedOrigin: 'https://nian.585oc.cn'"));
+  const baseSandbox = { window: {} };
+  vm.runInNewContext(patchedBase, baseSandbox);
+  assert.equal(baseSandbox.window.APP_CONFIG.site.baseUrl, 'https://vip.newdomain.uk/');
+  assert.equal(bridge.patchConfigJsBaseUrl(rawConfigText, 'javascript:alert(1)'), null);
+
   for (const bad of [
     '',
     'javascript:alert(1)',
