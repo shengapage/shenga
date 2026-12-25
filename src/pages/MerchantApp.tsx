@@ -43,6 +43,7 @@ import {
 } from '@/lib/core.js';
 
 type OutputView = 'text' | 'list';
+type DomainTab = 'target' | 'base';
 
 /**
  * 商家端批量生成台（严格遵循 bilalgursen/liquid-glass 官方 references/layout.md 规范）：
@@ -59,10 +60,9 @@ export function MerchantApp() {
 
   const [overrideBaseUrl, setOverrideBaseUrl] = useState('');
   const [domainDialogOpen, setDomainDialogOpen] = useState(false);
+  const [domainTab, setDomainTab] = useState<DomainTab>('target');
   const [domainDraft, setDomainDraft] = useState('');
   const [domainError, setDomainError] = useState('');
-
-  const [targetDialogOpen, setTargetDialogOpen] = useState(false);
   const [targetDraft, setTargetDraft] = useState('');
   const [snippetCopied, setSnippetCopied] = useState(false);
 
@@ -116,8 +116,17 @@ export function MerchantApp() {
   const handleOpenDomainDialog = useCallback(() => {
     setDomainDraft(overrideBaseUrl || (detected.isLocalFile ? '' : detected.baseUrl));
     setDomainError('');
+    setTargetDraft(`${targetSpec.allowedOrigin}${targetSpec.allowedPath}`);
+    setSnippetCopied(false);
+    setDomainTab('target');
     setDomainDialogOpen(true);
-  }, [detected.baseUrl, detected.isLocalFile, overrideBaseUrl]);
+  }, [
+    detected.baseUrl,
+    detected.isLocalFile,
+    overrideBaseUrl,
+    targetSpec.allowedOrigin,
+    targetSpec.allowedPath
+  ]);
 
   const handleApplyDomain = useCallback(() => {
     const trimmed = domainDraft.trim();
@@ -153,12 +162,6 @@ export function MerchantApp() {
         : '已恢复自动识别当前部署地址'
     );
   }, [detected.baseUrl, detected.source]);
-
-  const handleOpenTargetDialog = useCallback(() => {
-    setTargetDraft(`${targetSpec.allowedOrigin}${targetSpec.allowedPath}`);
-    setSnippetCopied(false);
-    setTargetDialogOpen(true);
-  }, [targetSpec.allowedOrigin, targetSpec.allowedPath]);
 
   const parsedTargetDraft = useMemo(
     () => parseTargetUrlSpec(targetDraft),
@@ -352,22 +355,12 @@ export function MerchantApp() {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-neutral-500">
-            <span>
-              拉起交付白名单：
-              <code id="target-origin-text" className="font-mono-num font-semibold text-neutral-800">
-                {targetSpec.allowedHost}
-                {targetSpec.allowedPath}
-              </code>
-            </span>
-            <button
-              id="open-target-dialog-btn"
-              type="button"
-              onClick={handleOpenTargetDialog}
-              className="h-6 px-2.5 rounded-full bg-neutral-900/7 hover:bg-neutral-900/14 text-[11px] font-semibold text-neutral-800 transition cursor-pointer"
-            >
-              更换拉起网址
-            </button>
+          <div className="text-neutral-500">
+            拉起交付白名单：
+            <code id="target-origin-text" className="font-mono-num font-semibold text-neutral-800">
+              {targetSpec.allowedHost}
+              {targetSpec.allowedPath}
+            </code>
           </div>
         </section>
 
@@ -655,170 +648,205 @@ export function MerchantApp() {
         </footer>
       </main>
 
-      {/* 临时调整自定义域名液态玻璃弹窗（GlassDialog + GlassInput 液滴清除按钮） */}
+      {/* 统一域名与拉起网址设置弹窗（合并「拉起交付网址」与「买家端域名」，消除重复入口） */}
       <GlassDialog open={domainDialogOpen} onOpenChange={setDomainDialogOpen}>
-        <GlassDialogContent className="w-[min(92vw,420px)]">
-          <GlassDialogTitle className="text-base font-bold text-neutral-900">
-            临时指定买家端域名
-          </GlassDialogTitle>
-          <GlassDialogDescription className="text-xs text-neutral-600 leading-relaxed">
-            部署到 GitHub Pages 或自定义域名后会自动识别，无需手填。此处仅用于在本地按正式域名提前批量生成，刷新即恢复。
-          </GlassDialogDescription>
-
-          <div className="my-4 space-y-2">
-            <GlassInput
-              id="custom-domain-input"
-              type="url"
-              value={domainDraft}
-              onValueChange={(val: string) => {
-                setDomainDraft(val);
-                if (domainError) setDomainError('');
-              }}
-              placeholder="https://shenga.uk/"
-              clearLabel="清除域名"
-              aria-label="临时买家端域名"
-              autoComplete="off"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleApplyDomain();
-                }
-              }}
-            />
-            {domainError && (
-              <p className="m-0 text-xs text-red-600 font-medium">{domainError}</p>
-            )}
-          </div>
-
-          <GlassDialogFooter>
-            {overrideBaseUrl ? (
-              <GlassButton
-                id="reset-domain-btn"
-                size="md"
-                onClick={handleResetDomain}
-              >
-                恢复自动识别
-              </GlassButton>
-            ) : (
-              <GlassDialogClose>取消</GlassDialogClose>
-            )}
-            <GlassButton
-              id="apply-domain-btn"
-              material="tinted"
-              size="md"
-              className="bg-neutral-900 text-white font-semibold"
-              onClick={handleApplyDomain}
-            >
-              临时应用
-            </GlassButton>
-          </GlassDialogFooter>
-        </GlassDialogContent>
-      </GlassDialog>
-
-      {/* 安全更换拉起交付网址弹窗（严格锁定 GitHub 仓库权限，杜绝外部恶意篡改） */}
-      <GlassDialog open={targetDialogOpen} onOpenChange={setTargetDialogOpen}>
         <GlassDialogContent className="w-[min(94vw,490px)]">
           <GlassDialogTitle className="text-base font-bold text-neutral-900">
-            安全更换拉起交付网址
+            域名与拉起网址设置
           </GlassDialogTitle>
           <GlassDialogDescription className="text-xs text-neutral-600 leading-relaxed">
-            为防止恶意用户通过链接参数劫持跳转，全站严格锁定白名单配置，仅仓库管理员登录 GitHub 修改{' '}
-            <code className="font-mono-num text-neutral-800">public/config.js</code> 后生效（旧链接也会同步切至新地址）。
+            {domainTab === 'target'
+              ? '为防止恶意用户篡改跳转，拉起交付网址严格锁定在仓库白名单（public/config.js），仅管理员登录 GitHub 提交后生效。'
+              : '默认使用 config.js 中配置的买家端域名，此处仅用于本次页面临时切换生成域名，刷新即恢复。'}
           </GlassDialogDescription>
 
-          <div className="my-4 space-y-3">
-            <div>
-              <label
-                htmlFor="new-target-input"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                1. 粘贴新的交付链接或网址（自动提取域名与路径）
-              </label>
-              <GlassInput
-                id="new-target-input"
-                type="url"
-                value={targetDraft}
-                onValueChange={(val: string) => {
-                  setTargetDraft(val);
-                  if (snippetCopied) setSnippetCopied(false);
-                }}
-                placeholder="https://nian.585oc.cn/tv#token=XXX"
-                clearLabel="清除网址"
-                aria-label="新的交付网址"
-                autoComplete="off"
-              />
-            </div>
-
-            {!parsedTargetDraft.ok ? (
-              <p className="m-0 text-xs text-red-600 font-medium">{parsedTargetDraft.reason}</p>
-            ) : (
-              <div className="space-y-2.5">
-                <div className="rounded-xl bg-emerald-500/10 ring-1 ring-emerald-600/20 px-3 py-2 text-[11.5px] text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
-                  <span>
-                    域名：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedOrigin}</strong>
-                  </span>
-                  <span>
-                    路径：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedPath}</strong>
-                  </span>
-                  <span>
-                    参数：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.tokenParam}</strong>
-                  </span>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-semibold text-neutral-700">
-                      2. 复制下方配置并替换 GitHub 中 public/config.js 的 target 段落
-                    </span>
-                  </div>
-                  <pre
-                    id="target-config-snippet"
-                    className="m-0 rounded-xl bg-neutral-900 text-neutral-100 p-3 text-[11px] leading-relaxed font-mono-num overflow-x-auto select-all"
-                  >
-                    {generatedTargetSnippet}
-                  </pre>
-                </div>
-
-                <p className="m-0 text-[11px] leading-relaxed text-neutral-500">
-                  在 GitHub 页面点击 <strong>Commit changes</strong> 后，约 30 秒自动重新构建上线（首页预连接、首屏直出与缓存版本均会自动同步）。
-                </p>
-              </div>
-            )}
+          {/* 弹窗内标签切换：默认「拉起交付网址」/「买家端域名」 */}
+          <div
+            role="tablist"
+            aria-label="域名设置分类"
+            className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-black/[0.06] p-1"
+          >
+            <button
+              id="domain-tab-target"
+              type="button"
+              role="tab"
+              aria-selected={domainTab === 'target'}
+              onClick={() => setDomainTab('target')}
+              className={`h-8 rounded-full text-xs font-semibold transition cursor-pointer ${
+                domainTab === 'target'
+                  ? 'bg-white text-neutral-900 shadow-xs'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              拉起交付网址
+            </button>
+            <button
+              id="domain-tab-base"
+              type="button"
+              role="tab"
+              aria-selected={domainTab === 'base'}
+              onClick={() => setDomainTab('base')}
+              className={`h-8 rounded-full text-xs font-semibold transition cursor-pointer ${
+                domainTab === 'base'
+                  ? 'bg-white text-neutral-900 shadow-xs'
+                  : 'text-neutral-600 hover:text-neutral-900'
+              }`}
+            >
+              买家端域名
+            </button>
           </div>
 
-          <GlassDialogFooter>
-            <GlassDialogClose>关闭</GlassDialogClose>
-            <GlassButton
-              id="copy-target-snippet-btn"
-              material="tinted"
-              size="md"
-              disabled={!parsedTargetDraft.ok}
-              icon={<CopyIcon />}
-              className="bg-emerald-600 text-white font-semibold"
-              onClick={handleCopyTargetSnippet}
-            >
-              {snippetCopied ? '已复制配置' : '复制配置'}
-            </GlassButton>
-            {config.merchant.githubConfigEditUrl && (
-              <GlassButton
-                id="open-github-config-link"
-                material="tinted"
-                size="md"
-                asChild
-                icon={<ArrowUpRightIcon />}
-                iconPosition="end"
-                className="bg-neutral-900 text-white font-semibold"
-              >
-                <a
-                  href={config.merchant.githubConfigEditUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+          {domainTab === 'target' ? (
+            <>
+              <div className="my-4 space-y-3">
+                <div>
+                  <label
+                    htmlFor="new-target-input"
+                    className="block text-xs font-semibold text-neutral-700 mb-1.5"
+                  >
+                    1. 粘贴新的交付链接或网址（自动提取域名与路径）
+                  </label>
+                  <GlassInput
+                    id="new-target-input"
+                    type="url"
+                    value={targetDraft}
+                    onValueChange={(val: string) => {
+                      setTargetDraft(val);
+                      if (snippetCopied) setSnippetCopied(false);
+                    }}
+                    placeholder="https://nian.585oc.cn/tv#token=XXX"
+                    clearLabel="清除网址"
+                    aria-label="新的交付网址"
+                    autoComplete="off"
+                  />
+                </div>
+
+                {!parsedTargetDraft.ok ? (
+                  <p className="m-0 text-xs text-red-600 font-medium">{parsedTargetDraft.reason}</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="rounded-xl bg-emerald-500/10 ring-1 ring-emerald-600/20 px-3 py-2 text-[11.5px] text-neutral-800 flex flex-wrap gap-x-4 gap-y-1">
+                      <span>
+                        域名：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedOrigin}</strong>
+                      </span>
+                      <span>
+                        路径：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.allowedPath}</strong>
+                      </span>
+                      <span>
+                        参数：<strong className="font-mono-num text-emerald-800">{parsedTargetDraft.tokenParam}</strong>
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold text-neutral-700 mb-1">
+                        2. 复制下方配置并替换 GitHub 中 public/config.js 的 target 段落
+                      </span>
+                      <pre
+                        id="target-config-snippet"
+                        className="m-0 rounded-xl bg-neutral-900 text-neutral-100 p-3 text-[11px] leading-relaxed font-mono-num overflow-x-auto select-all"
+                      >
+                        {generatedTargetSnippet}
+                      </pre>
+                    </div>
+
+                    <p className="m-0 text-[11px] leading-relaxed text-neutral-500">
+                      在 GitHub 页面点击 <strong>Commit changes</strong> 后约 30 秒自动重新构建上线（旧链接也会同步切换）。
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <GlassDialogFooter>
+                <GlassDialogClose>关闭</GlassDialogClose>
+                <GlassButton
+                  id="copy-target-snippet-btn"
+                  material="tinted"
+                  size="md"
+                  disabled={!parsedTargetDraft.ok}
+                  icon={<CopyIcon />}
+                  className="bg-emerald-600 text-white font-semibold"
+                  onClick={handleCopyTargetSnippet}
                 >
-                  去 GitHub 修改
-                </a>
-              </GlassButton>
-            )}
-          </GlassDialogFooter>
+                  {snippetCopied ? '已复制配置' : '复制配置'}
+                </GlassButton>
+                {config.merchant.githubConfigEditUrl && (
+                  <GlassButton
+                    id="open-github-config-link"
+                    material="tinted"
+                    size="md"
+                    asChild
+                    icon={<ArrowUpRightIcon />}
+                    iconPosition="end"
+                    className="bg-neutral-900 text-white font-semibold"
+                  >
+                    <a
+                      href={config.merchant.githubConfigEditUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      去 GitHub 修改
+                    </a>
+                  </GlassButton>
+                )}
+              </GlassDialogFooter>
+            </>
+          ) : (
+            <>
+              <div className="my-4 space-y-2">
+                <label
+                  htmlFor="custom-domain-input"
+                  className="block text-xs font-semibold text-neutral-700"
+                >
+                  临时买家端基准域名（用于生成新链接前缀）
+                </label>
+                <GlassInput
+                  id="custom-domain-input"
+                  type="url"
+                  value={domainDraft}
+                  onValueChange={(val: string) => {
+                    setDomainDraft(val);
+                    if (domainError) setDomainError('');
+                  }}
+                  placeholder="https://shenga.uk/"
+                  clearLabel="清除域名"
+                  aria-label="临时买家端域名"
+                  autoComplete="off"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApplyDomain();
+                    }
+                  }}
+                />
+                {domainError && (
+                  <p className="m-0 text-xs text-red-600 font-medium">{domainError}</p>
+                )}
+              </div>
+
+              <GlassDialogFooter>
+                {overrideBaseUrl ? (
+                  <GlassButton
+                    id="reset-domain-btn"
+                    size="md"
+                    onClick={handleResetDomain}
+                  >
+                    恢复默认域名
+                  </GlassButton>
+                ) : (
+                  <GlassDialogClose>取消</GlassDialogClose>
+                )}
+                <GlassButton
+                  id="apply-domain-btn"
+                  material="tinted"
+                  size="md"
+                  className="bg-neutral-900 text-white font-semibold"
+                  onClick={handleApplyDomain}
+                >
+                  临时应用
+                </GlassButton>
+              </GlassDialogFooter>
+            </>
+          )}
         </GlassDialogContent>
       </GlassDialog>
 

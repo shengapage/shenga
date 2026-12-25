@@ -1,4 +1,4 @@
-import{M as J,T as le,aH as ue,U as E}from"./core-D4JcRIac.js";const u={span:420,reach:1.15,in:360,release:220,run:1100,ramp:140,ringIn:120,peek:.08,tight:28,pull:.16,falloff:.45,haze:16,crest:22,trough:8,wake:14,split:2},he=120,fe=`#version 300 es
+import{M as J,T as le,aH as ue,U as E}from"./core-Cf94kU4m.js";const u={span:420,reach:1.15,in:360,release:220,run:1100,ramp:140,ringIn:120,peek:.08,tight:28,pull:.16,falloff:.45,haze:16,crest:22,trough:8,wake:14,split:2},he=120,fe=`#version 300 es
 in vec2 aPos;
 out vec2 vUV;
 void main() {
